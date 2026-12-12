@@ -380,3 +380,26 @@ def test_rename_reads_name_before_refresh(bridge, org):
 
     org.refresh = refresh_frees_mod
     assert bridge.dispatch("mods.rename", {"name": "Old", "new_name": "New"}) == {"old_name": "Old", "name": "New"}
+
+
+def test_install_activates_mod_only_after_refresh_finishes(bridge, org, sched):
+    org.add_download("Archery-1.7z")
+    org.install_result = "Archery"
+    real_refresh = org.refresh
+    org.refresh = lambda save=True: None  # MO2's refresh is still running
+    d = bridge.dispatch("install", {"archive": "Archery"})
+    sched.flush()
+    assert not d.done and "Archery" not in org.modList().active  # activating now would make MO2 error
+    org.refresh = real_refresh
+    org.refresh(True)  # MO2 finishes: the bridge activates, refreshes again and enables the plugin
+    assert d.ok and "Archery" in org.modList().active
+    assert d.value["plugins_enabled"] == ["Plugin.esp"]
+
+
+def test_install_without_plugins_still_activates_after_refresh(bridge, org, sched):
+    org.add_download("Tex-1.7z")
+    org.install_result = "Tex"
+    org.installMod = lambda f, n="": org.add_mod(n or "Tex", {"textures/a.dds": ""}, active=False)
+    d = bridge.dispatch("install", {"archive": "Tex"})
+    sched.flush()
+    assert d.ok and d.value["enabled"] and "Tex" in org.modList().active

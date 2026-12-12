@@ -711,8 +711,6 @@ class Bridge:
                     done()
                     return
                 mod_name = mod.name()
-                if enable:
-                    ml.setActive(mod_name, True)
                 result = {
                     "mod": mod_name,
                     "archive": path,
@@ -729,14 +727,58 @@ class Bridge:
                 d.reject(f"install failed: {exc}")
                 done()
                 return
-            if not (enable and result["plugins"]):
+            if not enable:
                 d.resolve(result)
                 done()
                 return
-            self._enable_new_plugins_after_refresh(result, plugins_before, d, done)
+            self._activate_after_refresh(result, plugins_before, d, done)
 
         self.call_later(0, run)
         return d
+
+    def _activate_after_refresh(
+        self, result: dict[str, Any], plugins_before: set[str], d: Deferred, done: Callable[[], None]
+    ) -> None:
+        """Enable the installed mod once MO2's post-install refresh has finished.
+
+        Activating a mod makes MO2 enable its plugins and add its files to the
+        directory structure at once. During the refresh MO2 runs after an install
+        the new mod is not registered yet, so activating it then fails with
+        "Plugin not found" and "invalid origin name" error dialogs.
+        """
+        state = {"activated": False}
+
+        def activate() -> None:
+            if d.done:
+                return
+            state["activated"] = True
+            try:
+                self.org.modList().setActive(result["mod"], True)
+            except Exception as exc:
+                d.reject(f"installed '{result['mod']}' but could not enable it: {exc}")
+                done()
+                return
+            if result["plugins"]:
+                self._enable_new_plugins_after_refresh(result, plugins_before, d, done)
+            else:
+                self._vfs_stale = True
+                d.resolve(result)
+                done()
+
+        def timed_out() -> None:
+            if not d.done and not state["activated"]:
+                result["enabled"] = False
+                result["plugins_not_found"] = [f for f in result["plugins"] if f.lower() not in plugins_before]
+                result["warning"] = (
+                    "MO2 did not finish refreshing in time, so the mod was left disabled; "
+                    "enable it with `mods enable`, then its plugins with `plugins enable`"
+                )
+                d.resolve(result)
+                done()
+
+        self.org.onNextRefresh(activate, False)
+        self.org.refresh(True)
+        self.call_later(INSTALL_REFRESH_TIMEOUT_MS, timed_out)
 
     def _enable_new_plugins_after_refresh(
         self, result: dict[str, Any], plugins_before: set[str], d: Deferred, done: Callable[[], None]

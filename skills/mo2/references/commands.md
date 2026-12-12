@@ -19,7 +19,7 @@ Exit codes:
 |---|---|
 | `status` | `mo2_version`, `instance`, `profile`, `game{name, nexus_domain, directory, version}`, `paths{mods, downloads, overwrite}`, `counts`, `busy`, `download_event_seq` |
 | `refresh [--no-save]` | `{refreshed, saved}`. Rescans mods and plugins. By default MO2 saves the mod list first; `--no-save` discards unsaved mod-list changes. |
-| `executables` | `[{title, binary, arguments, custom}]` |
+| `executables` | `[{title, binary, arguments, custom}]`. Read from `ModOrganizer.ini`, which MO2 writes only when it closes: executables the user has just added in MO2's window don't appear until then. `run` with the program's full path works regardless. |
 | `run TITLE_OR_PATH [args...] [--cwd D] [--wait]` | `{started, handle}`; with `--wait`, `{finished, exit_code}`. |
 
 ## Mods (left pane)
@@ -51,7 +51,7 @@ Exit codes:
 | `downloads wait --nexus-id ID [--file-id F] [--fresh] [--timeout S]` | Returns as soon as a matching archive exists. Otherwise it waits for MO2 to finish one, including downloads started by an nxm link in the browser. `--fresh` ignores archives already on disk. |
 | `downloads wait --id N` / `--since SEQ` / (no selector) | Waits by download id, for any download after an event seq, or for the next download to complete. |
 | `downloads url URL... [--wait]` | Direct (non-Nexus) URLs only. |
-| `install ARCHIVE [--name NAME] [--no-enable] [--timeout S]` | ARCHIVE is a downloads-folder file name, a unique part of one, or a full path. Blocks while the user goes through installer dialogs. Returns `mod, new, enabled, priority, path, plugins[], version, plugins_enabled[], plugins_not_found[]`. Unless `--no-enable`, it waits for MO2's refresh, then enables and saves the plugins the install added (a reinstall leaves existing plugins as they were). `plugins_not_found` lists plugins MO2 hadn't picked up; enable those with `plugins enable`. A `warning` appears if MO2 didn't finish refreshing within 60 s. |
+| `install ARCHIVE [--name NAME] [--no-enable] [--timeout S]` | ARCHIVE is a downloads-folder file name, a unique part of one, or a full path. Blocks while the user goes through installer dialogs. Returns `mod, new, enabled, priority, path, plugins[], version, plugins_enabled[], plugins_not_found[]`. Unless `--no-enable`, it waits for MO2's post-install refresh, then enables the mod, then enables and saves the plugins the install added (a reinstall leaves existing plugins as they were). `plugins_not_found` lists plugins MO2 hadn't picked up; enable those with `plugins enable`. A `warning` appears if MO2 didn't finish refreshing within 60 s (for example while an error dialog is open); then check `enabled` and use `mods enable` / `plugins enable`. |
 
 ## Virtual file system
 
