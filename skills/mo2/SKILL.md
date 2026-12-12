@@ -1,6 +1,6 @@
 ---
 name: mo2
-description: Install, enable, disable, reorder and inspect Skyrim (and other Bethesda game) mods in Mod Organizer 2 through the `mo2` CLI and its Claude Bridge plugin. Use whenever the user asks to install or find a mod, set up a mod list, fix load order or missing masters, check what mods or plugins they have, look up a mod on Nexus Mods, resolve file conflicts, or launch the game/SKSE through MO2 â€” even if they just say "add X to my Skyrim" or "what's in my mod list".
+description: Install, enable, disable, reorder and inspect Skyrim (and other Bethesda game) mods in Mod Organizer 2 through the `mo2` CLI and its Claude Bridge plugin. Use whenever the user asks to install or find a mod, set up a mod list, fix load order or missing masters, check what mods or plugins they have, look up a mod on Nexus Mods, resolve file conflicts, or launch the game/SKSE through MO2 Ã¢â‚¬â€ even if they just say "add X to my Skyrim" or "what's in my mod list".
 ---
 
 # Mod Organizer 2 via the `mo2` CLI
@@ -79,6 +79,10 @@ and to the public Nexus Mods API. MO2 must be running.
   - `vfs conflicts <mod> --json`: loose files this mod wins or loses.
   - `vfs origin <path>`: which mod provides a file in Data.
   - `vfs ls <dir>`: list a folder of the virtual Data.
+- **Patch-style updates** (an UPDATE file holding only a few files, e.g. one plugin): install
+  it as its own mod (`install <archive> --name "<Mod> - Update"`) and give it a higher priority
+  than the main mod. Don't install it into the main mod: if the user picks **Replace** in
+  MO2's merge prompt, the main mod's files are deleted.
 - **Reinstall/update:** download the new file the same way, then `install` it. MO2 asks the
   user whether to merge or replace.
 - **Run tools:** `executables --json`, then `run "<title>"`. Add `--wait` only for short tools.

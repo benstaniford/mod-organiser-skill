@@ -368,3 +368,15 @@ def test_vfs_refreshes_after_priority_change(bridge, org):
 
 def test_refresh_without_save(bridge, org):
     assert bridge.dispatch("refresh", {"save": False}) == {"refreshed": True, "saved": False}
+
+
+def test_rename_reads_name_before_refresh(bridge, org):
+    mod = org.add_mod("Old")
+    real_refresh = org.refresh
+
+    def refresh_frees_mod(save=True):
+        real_refresh(save)
+        mod.name = lambda: (_ for _ in ()).throw(RuntimeError("mod object freed by refresh"))
+
+    org.refresh = refresh_frees_mod
+    assert bridge.dispatch("mods.rename", {"name": "Old", "new_name": "New"}) == {"old_name": "Old", "name": "New"}

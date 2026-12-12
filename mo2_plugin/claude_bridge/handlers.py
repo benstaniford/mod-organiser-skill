@@ -378,8 +378,12 @@ class Bridge:
         renamed = ml.renameMod(ml.getMod(name), new_name)
         if renamed is None:
             raise BridgeError(f"MO2 could not rename '{name}' to '{new_name}'")
+        # Read the name before refreshing: the refresh can free the mod object,
+        # and touching it afterwards crashes MO2.
+        renamed_name = renamed.name()
+        self._vfs_stale = True
         self.org.refresh(True)
-        return {"old_name": name, "name": renamed.name()}
+        return {"old_name": name, "name": renamed_name}
 
     def mods_remove(self, p: dict[str, Any]) -> dict[str, Any]:
         name = self._resolve_mod(p.get("name", ""))
