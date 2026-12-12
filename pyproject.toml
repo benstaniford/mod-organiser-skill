@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mo2cli"
+version = "0.1.0"
+description = "Command-line control of Mod Organizer 2 through the Claude Bridge plugin"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "mobase-stubs>=2.5,<2.6"]
+
+[project.scripts]
+mo2 = "mo2cli.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "cli" }
+packages = ["mo2cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

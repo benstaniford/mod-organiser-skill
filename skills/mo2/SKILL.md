@@ -1,0 +1,86 @@
+---
+name: mo2
+description: Install, enable, disable, reorder and inspect Skyrim (and other Bethesda game) mods in Mod Organizer 2 through the `mo2` CLI and its Claude Bridge plugin. Use whenever the user asks to install or find a mod, set up a mod list, fix load order or missing masters, check what mods or plugins they have, look up a mod on Nexus Mods, resolve file conflicts, or launch the game/SKSE through MO2 — even if they just say "add X to my Skyrim" or "what's in my mod list".
+---
+
+# Mod Organizer 2 via the `mo2` CLI
+
+A plugin inside MO2 (Claude Bridge) serves a local socket. The `mo2` CLI talks to it
+and to the public Nexus Mods API. MO2 must be running.
+
+## Rules
+
+- Invoke as `python -m mo2cli <command> --json`. (`mo2` works too if it's on PATH.) Always
+  use `--json` and read the JSON; human output is for the user's own terminal.
+- Start every session with `python -m mo2cli status --json`.
+  - Exit code 2 means MO2 isn't running or the plugin isn't loaded: ask the user to start MO2.
+  - Note `game.name`: the user's main instance is **Skyrim VR**, and that changes which files
+    to pick (see [references/skyrim-vr.md](references/skyrim-vr.md)).
+- Exit code 1 means MO2 or Nexus returned an error. The message is in `error`. Mod and plugin
+  names are matched case-insensitively, and errors suggest close names.
+- Never run `mods remove` (it deletes the folder) or disable large parts of a mod list without
+  the user's explicit go-ahead. Prefer `mods disable` when in doubt.
+- Do one install at a time. While an install is in progress, the bridge reports `busy`.
+- Downloads need the user (no Nexus Premium). Claude can't download from Nexus directly.
+  Open the page with `nexus open`, ask the user to click, then wait (see the workflow below).
+  Don't try to script the website.
+- Don't run the game unless asked.
+
+## Install a mod by name
+
+1. **Find it:** `nexus search "<name>" --json`. Pick by name, author and endorsements. If
+   several are plausible, ask.
+2. **Check it:** `nexus mod <id> --json`.
+   - Read `requirements`, the description (look for VR/SE/AE compatibility notes) and
+     `dlc_requirements`.
+   - For each requirement, check whether it's already installed: `mods list --filter <name>`
+     or `plugins list --filter <name>`.
+   - Plan to install missing requirements first. SKSE itself is a manual install; see
+     skyrim-vr.md.
+3. **Pick the file:** `nexus files <id> --json`. Choose the right MAIN file (VR build if one
+   exists; otherwise SE 1.5.97 builds are usually the compatible ones for VR). Note the
+   `file_id`.
+4. **Download:** `nexus open <id> --file <file_id> --json` opens the "Mod Manager Download"
+   page in the user's browser.
+   - Tell the user: *"Click **Slow download** on the page that just opened; MO2 will pick it
+     up."*
+   - Then run `downloads wait --nexus-id <id> --file-id <file_id> --json` (default timeout
+     600 s; use a long Bash timeout).
+   - If the archive is already downloaded, this returns at once with `already_present: true`.
+5. **Install:** `install "<file name from the wait result>" --json`.
+   - If the archive is a FOMOD installer, MO2 shows a dialog. Tell the user before you run it,
+     and suggest the options they should pick, based on the mod page.
+   - The command blocks until they finish (`--timeout` defaults to 3600 s; set the Bash
+     timeout to match or run it in the background).
+   - The result gives `mod`, `priority` and `plugins`. The mod is enabled unless you pass
+     `--no-enable`.
+6. **Verify:**
+   - `plugins list --filter <plugin> --json`: check that its plugins are active. Enable them
+     with `plugins enable` if not.
+   - `plugins missing-masters --json` must return `[]`.
+7. **Summarise** for the user: what was installed, from which file, and anything they need to
+   do in-game (MCM setup, new save, etc.).
+
+## Other common tasks
+
+- **What do I have?** Use `mods list --json` (priority order, `active`, `separator`) and
+  `plugins list --json` (load order, flags, missing masters).
+- **Enable/disable:** `mods enable|disable <name>...`, `plugins enable|disable <file>...`.
+- **Order:**
+  - `mods priority <name> <n>`: a higher number wins file conflicts.
+  - `plugins move <file> <n>`: priority in the load order. ESMs stay at the top.
+  - Re-check `plugins missing-masters` after reordering.
+- **Organise:** `mods separator "<label>" --priority <n>`.
+- **Conflicts:**
+  - `vfs conflicts <mod> --json`: loose files this mod wins or loses.
+  - `vfs origin <path>`: which mod provides a file in Data.
+  - `vfs ls <dir>`: list a folder of the virtual Data.
+- **Reinstall/update:** download the new file the same way, then `install` it. MO2 asks the
+  user whether to merge or replace.
+- **Run tools:** `executables --json`, then `run "<title>"`. Add `--wait` only for short tools.
+  MO2 shows a lock overlay while it waits.
+- **After external changes** (the user edited files by hand): `refresh`.
+
+Full command reference: [references/commands.md](references/commands.md).
+Skyrim VR specifics: [references/skyrim-vr.md](references/skyrim-vr.md).
+Troubleshooting the bridge: [references/troubleshooting.md](references/troubleshooting.md).
