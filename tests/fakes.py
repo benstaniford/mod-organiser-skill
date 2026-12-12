@@ -312,6 +312,8 @@ class FakeOrganizer:
     def refresh(self, save_changes: bool = True) -> None:
         """Like MO2: plugins of active mods join the list (inactive), then plugins.txt
         is reloaded, which undoes any setState that was not written to disk."""
+        if getattr(self, "_in_refresh_callbacks", False):
+            return  # like MO2: a refresh requested from a refresh callback is dropped
         self.refreshed += 1
         pl = self._plugin_list
         for name in self._mod_list.order:
@@ -331,8 +333,12 @@ class FakeOrganizer:
                 if p.lower() in listed:
                     pl.states[p] = PluginState.ACTIVE if listed[p.lower()] else PluginState.INACTIVE
         callbacks, self._next_refresh = getattr(self, "_next_refresh", []), []
-        for cb in callbacks:
-            cb()
+        self._in_refresh_callbacks = True
+        try:
+            for cb in callbacks:
+                cb()
+        finally:
+            self._in_refresh_callbacks = False
 
     def onNextRefresh(self, callback: Callable[[], None], immediate_if_possible: bool = True) -> bool:
         self._next_refresh = getattr(self, "_next_refresh", []) + [callback]

@@ -391,7 +391,8 @@ def test_install_activates_mod_only_after_refresh_finishes(bridge, org, sched):
     sched.flush()
     assert not d.done and "Archery" not in org.modList().active  # activating now would make MO2 error
     org.refresh = real_refresh
-    org.refresh(True)  # MO2 finishes: the bridge activates, refreshes again and enables the plugin
+    org.refresh(True)  # MO2 finishes: the bridge activates the mod...
+    sched.flush()  # ...then, outside MO2's callback, refreshes again and enables the plugin
     assert d.ok and "Archery" in org.modList().active
     assert d.value["plugins_enabled"] == ["Plugin.esp"]
 

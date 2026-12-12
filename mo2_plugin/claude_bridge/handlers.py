@@ -759,7 +759,9 @@ class Bridge:
                 done()
                 return
             if result["plugins"]:
-                self._enable_new_plugins_after_refresh(result, plugins_before, d, done)
+                # Leave MO2's refresh callback first: a refresh requested from
+                # inside it is dropped, so the next callback would never come.
+                self.call_later(0, lambda: self._enable_new_plugins_after_refresh(result, plugins_before, d, done))
             else:
                 self._vfs_stale = True
                 d.resolve(result)
@@ -798,8 +800,7 @@ class Bridge:
                 missing = [f for f in new_files if f.lower() not in names]
                 if missing and attempts[0] < INSTALL_REFRESH_ATTEMPTS:
                     attempts[0] += 1
-                    self.org.onNextRefresh(finish, False)
-                    self.org.refresh(True)
+                    self.call_later(0, request_refresh)  # not from inside the callback
                     return
                 found = [names[f.lower()] for f in new_files if f.lower() in names]
                 if found:
@@ -814,6 +815,10 @@ class Bridge:
             finally:
                 if d.done:
                     done()
+
+        def request_refresh() -> None:
+            self.org.onNextRefresh(finish, False)
+            self.org.refresh(True)
 
         def timed_out() -> None:
             if not d.done:
