@@ -1,0 +1,264 @@
+from __future__ import annotations
+
+import pytest
+
+from claude_bridge.handlers import BridgeError, Deferred, read_meta
+from fakes import PluginState
+
+
+def test_status_reports_game_and_counts(bridge, org):
+    org.add_mod("SkyUI")
+    org.add_mod("Off", active=False)
+    s = bridge.dispatch("status", {})
+    assert s["game"]["name"] == "Skyrim VR"
+    assert s["game"]["nexus_domain"] == "skyrimspecialedition"
+    assert s["profile"] == "Default"
+    assert s["counts"]["mods"] == 2 and s["counts"]["mods_active"] == 1
+    assert s["mo2_version"] == "2.5.2"
+
+
+def test_unknown_method(bridge):
+    with pytest.raises(BridgeError, match="unknown method"):
+        bridge.dispatch("nope", {})
+
+
+def test_mods_list_filters(bridge, org):
+    org.add_mod("Armor_separator", active=False)
+    org.add_mod("SkyUI")
+    org.add_mod("Unofficial Patch", active=False)
+    names = [m["name"] for m in bridge.dispatch("mods.list", {})]
+    assert names == ["Armor_separator", "SkyUI", "Unofficial Patch"]
+    active = bridge.dispatch("mods.list", {"state": "active"})
+    assert [m["name"] for m in active] == ["SkyUI"]
+    inactive = bridge.dispatch("mods.list", {"state": "inactive"})
+    assert [m["name"] for m in inactive] == ["Unofficial Patch"]  # separators excluded
+    assert bridge.dispatch("mods.list", {"filter": "sky*"})[0]["name"] == "SkyUI"
+    sep = bridge.dispatch("mods.list", {"filter": "armor"})[0]
+    assert sep["separator"] and sep["display_name"] == "Armor"
+
+
+def test_mod_name_resolution_is_case_insensitive_and_hints(bridge, org):
+    org.add_mod("SkyUI", active=False)
+    bridge.dispatch("mods.set_active", {"names": ["skyui"], "active": True})
+    assert "SkyUI" in org.modList().active
+    with pytest.raises(BridgeError, match="Did you mean: SkyUI"):
+        bridge.dispatch("mods.info", {"name": "Sky"})
+
+
+def test_mods_info_lists_plugins(bridge, org):
+    org.add_mod("Patch", {"Patch.esp": "", "textures/a.dds": "", "Readme.txt": ""}, nexus_id=99)
+    info = bridge.dispatch("mods.info", {"name": "Patch"})
+    assert info["plugins"] == ["Patch.esp"]
+    assert info["file_count"] == 3
+    assert info["nexus_id"] == 99
+
+
+def test_priority_rename_remove(bridge, org):
+    for n in ("A", "B", "C"):
+        org.add_mod(n)
+    assert bridge.dispatch("mods.set_priority", {"name": "C", "priority": 0})["priority"] == 0
+    assert org.modList().order == ["C", "A", "B"]
+    with pytest.raises(BridgeError):
+        bridge.dispatch("mods.set_priority", {"name": "C", "priority": 99})
+    assert bridge.dispatch("mods.rename", {"name": "A", "new_name": "Alpha"})["name"] == "Alpha"
+    bridge.dispatch("mods.remove", {"name": "B"})
+    assert org.modList().order == ["C", "Alpha"]
+
+
+def test_create_separator(bridge, org):
+    org.add_mod("A")
+    d = bridge.dispatch("mods.create_separator", {"name": "Graphics", "priority": 0})
+    assert d.ok, d.value
+    res = d.value
+    assert res["name"] == "Graphics_separator" and res["priority"] == 0
+    assert bridge.dispatch("mods.list", {"filter": "graphics"})[0]["display_name"] == "Graphics"
+    with pytest.raises(BridgeError, match="already exists"):
+        bridge.dispatch("mods.create_separator", {"name": "Graphics"})
+
+
+def _setup_plugins(org):
+    pl = org.pluginList()
+    pl.plugins = ["Skyrim.esm", "SkyUI_SE.esp", "Patch.esp", "Off.esp"]
+    pl.states = {
+        "Skyrim.esm": PluginState.ACTIVE,
+        "SkyUI_SE.esp": PluginState.ACTIVE,
+        "Patch.esp": PluginState.ACTIVE,
+        "Off.esp": PluginState.INACTIVE,
+    }
+    pl.master_map = {"Patch.esp": ["Skyrim.esm", "Off.esp", "Gone.esm"], "SkyUI_SE.esp": ["Skyrim.esm"]}
+    pl.origins = {"Patch.esp": "Patch"}
+
+
+def test_plugins_list_and_missing_masters(bridge, org):
+    _setup_plugins(org)
+    rows = bridge.dispatch("plugins.list", {})
+    assert [r["name"] for r in rows] == ["Skyrim.esm", "SkyUI_SE.esp", "Patch.esp", "Off.esp"]
+    patch = rows[2]
+    assert patch["missing_masters"] == ["Gone.esm"]
+    assert patch["inactive_masters"] == ["Off.esp"]
+    assert patch["load_order"] == 2
+    problems = bridge.dispatch("plugins.missing_masters", {})
+    assert problems == [
+        {"plugin": "Patch.esp", "origin": "Patch", "missing_masters": ["Gone.esm"], "inactive_masters": ["Off.esp"]}
+    ]
+
+
+def test_plugins_enable_and_move(bridge, org):
+    _setup_plugins(org)
+    bridge.dispatch("plugins.set_active", {"names": ["off.esp"], "active": True})
+    assert org.pluginList().states["Off.esp"] == PluginState.ACTIVE
+    bridge.dispatch("plugins.set_priority", {"name": "Off.esp", "priority": 1})
+    assert org.pluginList().plugins[1] == "Off.esp"
+    assert bridge.dispatch("plugins.missing_masters", {})[0]["inactive_masters"] == []
+
+
+def test_downloads_list_reads_meta(bridge, org):
+    org.add_download("SkyUI-12604-6-12.zip", {"modID": "12604", "fileID": "851754", "modName": "SkyUI", "installed": "true"})
+    org.add_download("Other.7z")
+    org.add_download("Partial.7z.unfinished")
+    res = bridge.dispatch("downloads.list", {})
+    files = {d["file"]: d for d in res["downloads"]}
+    assert set(files) == {"SkyUI-12604-6-12.zip", "Other.7z"}
+    assert files["SkyUI-12604-6-12.zip"]["nexus_id"] == 12604
+    assert files["SkyUI-12604-6-12.zip"]["installed"] is True
+    assert [d["file"] for d in bridge.dispatch("downloads.list", {"not_installed": True})["downloads"]] == ["Other.7z"]
+
+
+def test_read_meta_handles_qt_values(tmp_path):
+    p = tmp_path / "x.meta"
+    p.write_text('[General]\nmodName="Quoted Name"\ngameName=@ByteArray(skyrimse)\n')
+    meta = read_meta(str(p))
+    assert meta["modName"] == "Quoted Name" and meta["gameName"] == "skyrimse"
+    assert read_meta(str(tmp_path / "missing.meta")) == {}
+
+
+def test_downloads_wait_next(bridge, org, sched):
+    d = bridge.dispatch("downloads.wait", {})
+    assert isinstance(d, Deferred) and not d.done
+    path = org.add_download("New.7z", {"modID": "5", "fileID": "6"})
+    org.downloadManager().finish(1, path)
+    assert d.done and d.ok and d.value["file"] == "New.7z" and d.value["nexus_id"] == 5
+    # an event that already happened is returned immediately with --since
+    assert bridge.dispatch("downloads.wait", {"since": 0})["file"] == "New.7z"
+    # and by id
+    assert bridge.dispatch("downloads.wait", {"id": 1})["file"] == "New.7z"
+
+
+def test_downloads_wait_nexus_id(bridge, org, sched):
+    org.add_download("Old.7z", {"modID": "7", "fileID": "1"})
+    already = bridge.dispatch("downloads.wait", {"nexus_id": 7})
+    assert already["already_present"] and already["file"] == "Old.7z"
+    d = bridge.dispatch("downloads.wait", {"nexus_id": 7, "file_id": 2})
+    assert isinstance(d, Deferred)
+    org.downloadManager().finish(3, org.add_download("Other.7z", {"modID": "8", "fileID": "2"}))
+    assert not d.done
+    org.downloadManager().finish(4, org.add_download("New.7z", {"modID": "7", "fileID": "2"}))
+    assert d.ok and d.value["file"] == "New.7z"
+
+
+def test_downloads_wait_failure_and_timeout(bridge, org, sched):
+    d = bridge.dispatch("downloads.wait", {})
+    org.downloadManager().finish(9, org.add_download("Bad.7z"), ok=False)
+    assert d.done and not d.ok and "failed" in d.value
+    d2 = bridge.dispatch("downloads.wait", {"timeout": 1})
+    sched.fire_timeouts()
+    assert d2.done and not d2.ok and "timed out" in d2.value
+
+
+def test_downloads_start(bridge, org):
+    assert bridge.dispatch("downloads.start", {"urls": ["https://x/y.7z"]}) == {"id": 1}
+    with pytest.raises(BridgeError):
+        bridge.dispatch("downloads.start", {"urls": []})
+
+
+def test_install_success(bridge, org, sched):
+    org.add_download("SkyUI-12604.zip")
+    org.install_result = "SkyUI"
+    d = bridge.dispatch("install", {"archive": "skyui"})
+    assert isinstance(d, Deferred) and not d.done
+    sched.flush()
+    assert d.ok, d.value
+    assert d.value["mod"] == "SkyUI" and d.value["new"] and d.value["enabled"]
+    assert d.value["plugins"] == ["Plugin.esp"]
+    assert "SkyUI" in org.modList().active
+    assert bridge.busy is None
+
+
+def test_install_cancelled_and_ambiguous(bridge, org, sched):
+    org.add_download("A-1.7z")
+    org.add_download("A-2.7z")
+    with pytest.raises(BridgeError, match="matches several"):
+        bridge.dispatch("install", {"archive": "A-"})
+    with pytest.raises(BridgeError, match="no download"):
+        bridge.dispatch("install", {"archive": "zzz"})
+    d = bridge.dispatch("install", {"archive": "A-1.7z"})
+    sched.flush()
+    assert not d.ok and "cancelled" in d.value
+
+
+def test_vfs(bridge, org):
+    org.add_mod("Base", {"textures\\a.dds": ""})
+    org.add_mod("Retex", {"textures\\a.dds": "", "textures\\b.dds": ""})
+    org.vfs = {
+        "textures\\a.dds": ["Retex", "Base"],
+        "textures\\b.dds": ["Retex"],
+        "skyui_se.esp": ["SkyUI"],
+    }
+    o = bridge.dispatch("vfs.origin", {"path": "textures/a.dds"})
+    assert o["winner"] == "Retex" and o["origins"] == ["Retex", "Base"]
+    ls = bridge.dispatch("vfs.ls", {"path": ""})
+    assert ls["directories"] == ["textures"]
+    assert [f["name"] for f in ls["files"]] == ["skyui_se.esp"]
+    c = bridge.dispatch("vfs.conflicts", {"name": "Base"})
+    assert c["losing_count"] == 1 and c["losing"][0]["winner"] == "Retex"
+    c2 = bridge.dispatch("vfs.conflicts", {"name": "Retex"})
+    assert c2["winning_count"] == 1 and c2["files_scanned"] == 2
+
+
+def test_executables_parse_ini(bridge, org):
+    with open(org.root + "/ModOrganizer.ini", "w") as fh:
+        fh.write(
+            "[General]\ngameName=Skyrim VR\n\n[customExecutables]\nsize=2\n"
+            "1\\title=SKSE\n1\\binary=C:/Games/SkyrimVR/sksevr_loader.exe\n1\\arguments=\n"
+            "2\\title=LOOT\n2\\binary=@ByteArray(C:/Modding/MO2/loot/loot.exe)\n2\\arguments=--game=\"Skyrim VR\"\n"
+        )
+    exes = bridge.dispatch("executables.list", {})
+    assert [e["title"] for e in exes] == ["SKSE", "LOOT"]
+    assert exes[1]["binary"] == "C:/Modding/MO2/loot/loot.exe"
+
+
+def test_run(bridge, sched):
+    assert bridge.dispatch("run", {"executable": "SKSE"}) == {"started": "SKSE", "handle": 42}
+    d = bridge.dispatch("run", {"executable": "SKSE", "wait": True})
+    sched.flush()
+    assert d.ok and d.value["exit_code"] == 0
+
+
+def test_nexus_domain_fallback_for_vr():
+    from claude_bridge.handlers import nexus_domain
+
+    class VR:
+        def gameNexusName(self):
+            return ""
+
+        def gameShortName(self):
+            return "SkyrimVR"
+
+    assert nexus_domain(VR()) == "skyrimspecialedition"
+
+
+def test_executable_arguments_unescaped(bridge, org):
+    with open(org.root + "/ModOrganizer.ini", "w") as fh:
+        fh.write('[customExecutables]\nsize=1\n1\\title=Explore\n1\\arguments=\\"C:\\\\Games\\\\data\\"\n')
+    assert bridge.dispatch("executables.list", {})[0]["arguments"] == '"C:\\Games\\data"'
+
+
+def test_mods_list_survives_stale_priority_index(bridge, org):
+    org.add_mod("A")
+    org.add_mod("B")
+
+    def boom(profile=None):
+        raise RuntimeError("invalid mod index: 4")
+
+    org.modList().allModsByProfilePriority = boom
+    assert [m["name"] for m in bridge.dispatch("mods.list", {})] == ["A", "B"]
