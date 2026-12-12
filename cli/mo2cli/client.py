@@ -108,9 +108,9 @@ class Client:
             raise NotRunning(f"could not connect to MO2 bridge on port {self.info.get('port')}: {exc}") from exc
         with sock:
             sock.settimeout(timeout)
-            sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
             buf = bytearray()
             try:
+                sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
                 while b"\n" not in buf:
                     chunk = sock.recv(65536)
                     if not chunk:
@@ -118,9 +118,17 @@ class Client:
                     buf.extend(chunk)
             except socket.timeout as exc:
                 raise BridgeError(f"timed out after {timeout:.0f}s waiting for MO2 ({method})") from exc
+            except OSError as exc:  # e.g. ConnectionResetError when MO2 closes or crashes
+                raise BridgeError(
+                    f"lost the connection to MO2 during '{method}' ({exc}). MO2 may have closed, "
+                    "crashed or hung; check that it is still running, then retry"
+                ) from exc
         if not buf:
-            raise BridgeError("MO2 closed the connection without replying")
-        reply = json.loads(bytes(buf).split(b"\n", 1)[0].decode("utf-8"))
+            raise BridgeError(f"MO2 closed the connection without replying ({method})")
+        try:
+            reply = json.loads(bytes(buf).split(b"\n", 1)[0].decode("utf-8"))
+        except ValueError as exc:
+            raise BridgeError(f"MO2 sent a reply that is not valid JSON ({method}): {exc}") from exc
         if not reply.get("ok"):
             raise BridgeError(reply.get("error") or "unknown error")
         return reply.get("result")

@@ -181,3 +181,42 @@ def test_nexus_files_sorting(monkeypatch):
 def test_bbcode_to_text():
     text = nexus.bbcode_to_text("[b]Hi[/b]<br />[list][*]one[/*][/list][url=https://x]link[/url][img]a.png[/img]")
     assert text == "Hi\n- one\nlink (https://x)"
+
+
+def test_list_state_option(env, capsys):
+    env.add_mod("On")
+    env.add_mod("Off", active=False)
+    code, out, _ = run(capsys, "mods", "list", "--state", "inactive", "--json")
+    assert code == 0 and [m["name"] for m in json.loads(out)] == ["Off"]
+    code, out, _ = run(capsys, "plugins", "list", "--state", "active", "--json")
+    assert code == 0 and json.loads(out) == []
+
+
+def test_refresh_no_save(env, capsys):
+    code, out, _ = run(capsys, "refresh", "--no-save", "--json")
+    assert code == 0 and json.loads(out)["saved"] is False
+
+
+def test_connection_reset_is_a_clean_error(monkeypatch, tmp_path, capsys):
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen()
+
+    def reset_once() -> None:
+        conn, _ = srv.accept()
+        conn.recv(4096)
+        conn.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, b"\x01\x00\x00\x00\x00\x00\x00\x00")
+        conn.close()  # linger 0 sends RST: the client sees ConnectionResetError
+
+    t = threading.Thread(target=reset_once, daemon=True)
+    t.start()
+    disc = tmp_path / "disc"
+    disc.mkdir()
+    (disc / "1.json").write_text(json.dumps({"port": srv.getsockname()[1], "token": TOKEN, "pid": 1, "instance": "X"}))
+    monkeypatch.setenv("MO2_BRIDGE_DIR", str(disc))
+    monkeypatch.setenv("MO2_BRIDGE_SKIP_PID_CHECK", "1")
+    code, out, _ = run(capsys, "status", "--json")
+    srv.close()
+    body = json.loads(out)
+    assert code == 1 and body["ok"] is False
+    assert "lost the connection" in body["error"] or "closed the connection" in body["error"]

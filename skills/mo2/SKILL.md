@@ -1,6 +1,6 @@
 ---
 name: mo2
-description: Install, enable, disable, reorder and inspect Skyrim (and other Bethesda game) mods in Mod Organizer 2 through the `mo2` CLI and its Claude Bridge plugin. Use whenever the user asks to install or find a mod, set up a mod list, fix load order or missing masters, check what mods or plugins they have, look up a mod on Nexus Mods, resolve file conflicts, or launch the game/SKSE through MO2 — even if they just say "add X to my Skyrim" or "what's in my mod list".
+description: Install, enable, disable, reorder and inspect Skyrim (and other Bethesda game) mods in Mod Organizer 2 through the `mo2` CLI and its Claude Bridge plugin. Use whenever the user asks to install or find a mod, set up a mod list, fix load order or missing masters, check what mods or plugins they have, look up a mod on Nexus Mods, resolve file conflicts, or launch the game/SKSE through MO2 â€” even if they just say "add X to my Skyrim" or "what's in my mod list".
 ---
 
 # Mod Organizer 2 via the `mo2` CLI
@@ -45,18 +45,22 @@ and to the public Nexus Mods API. MO2 must be running.
    - Tell the user: *"Click **Slow download** on the page that just opened; MO2 will pick it
      up."*
    - Then run `downloads wait --nexus-id <id> --file-id <file_id> --json` (default timeout
-     600 s; use a long Bash timeout).
+     600 s; use a long Bash timeout, or run it in the background). For an old file
+     (`nexus files --all`) the page is slower to find the button; pass `--timeout 3600`.
    - If the archive is already downloaded, this returns at once with `already_present: true`.
 5. **Install:** `install "<file name from the wait result>" --json`.
    - If the archive is a FOMOD installer, MO2 shows a dialog. Tell the user before you run it,
      and suggest the options they should pick, based on the mod page.
    - The command blocks until they finish (`--timeout` defaults to 3600 s; set the Bash
      timeout to match or run it in the background).
-   - The result gives `mod`, `priority` and `plugins`. The mod is enabled unless you pass
-     `--no-enable`.
+   - MO2 may ask *"No category found ... proceed without setting a category?"*. Tell the user
+     to answer **Yes**: answering No cancels the install.
+   - The result gives `mod`, `priority` and `plugins`. Unless you pass `--no-enable`, the mod
+     is enabled and the plugins the install added are enabled and saved (`plugins_enabled`).
 6. **Verify:**
-   - `plugins list --filter <plugin> --json`: check that its plugins are active. Enable them
-     with `plugins enable` if not.
+   - Enable anything in `plugins_not_found` with `plugins enable`, then check it with
+     `plugins list --filter <plugin> --json`. For a reinstall, existing plugins keep their
+     state.
    - `plugins missing-masters --json` must return `[]`.
 7. **Summarise** for the user: what was installed, from which file, and anything they need to
    do in-game (MCM setup, new save, etc.).
@@ -79,7 +83,9 @@ and to the public Nexus Mods API. MO2 must be running.
   user whether to merge or replace.
 - **Run tools:** `executables --json`, then `run "<title>"`. Add `--wait` only for short tools.
   MO2 shows a lock overlay while it waits.
-- **After external changes** (the user edited files by hand): `refresh`.
+- **After external changes** (the user edited files by hand): `refresh`. If the user changed
+  things in MO2's window, a plain `refresh` keeps them; `--no-save` would discard mod-list
+  changes.
 
 Full command reference: [references/commands.md](references/commands.md).
 Skyrim VR specifics: [references/skyrim-vr.md](references/skyrim-vr.md).

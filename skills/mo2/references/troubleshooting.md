@@ -7,6 +7,9 @@
 | "could not connect" | The plugin was stopped (Tools > Claude Bridge > Start server), or MO2 crashed and left a stale discovery file in `%LOCALAPPDATA%\ModOrganizer\claude-bridge`. |
 | `install` times out | The user hasn't finished the installer dialog. Ask, then retry with a longer `--timeout`. |
 | "busy (installing ...)" | Another install is still open in MO2. Wait for it. |
+| `install`: "cancelled or failed" | The user cancelled a dialog. Usually it's MO2's "No category found" prompt: run the install again and have the user answer **Yes**. |
+| "lost the connection to MO2" | MO2 closed, crashed or hung mid-request. Ask the user whether MO2 is responding. For Skyrim VR hangs, see the SteamVR note in skyrim-vr.md. |
+| Plugin states revert after a refresh | Fixed in the bridge: `plugins enable/disable` now writes `plugins.txt`. If `saved` is `false`, the profile has no `plugins.txt`; ask the user to tick the plugin in MO2. |
 | `downloads wait` times out | The user didn't click, the nxm link went to another program (Vortex), or the download failed. Ask what happened; `downloads list` shows what's on disk. |
 | "Nexus API HTTP 429" | Rate limited. Wait a minute, or set `NEXUS_API_KEY`. |
 | Several MO2 instances running | Pass `--instance "<name>"` (shown in the warning). |
