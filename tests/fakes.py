@@ -310,7 +310,26 @@ class FakeOrganizer:
         return self._dm
 
     def refresh(self, save_changes: bool = True) -> None:
+        """Like MO2: plugins of active mods join the list (inactive), then plugins.txt
+        is reloaded, which undoes any setState that was not written to disk."""
         self.refreshed += 1
+        pl = self._plugin_list
+        for name in self._mod_list.order:
+            if name not in self._mod_list.active:
+                continue
+            path = self.mods[name].absolutePath()
+            for f in sorted(os.listdir(path)) if os.path.isdir(path) else []:
+                if f.lower().endswith((".esp", ".esm", ".esl")) and f not in pl.plugins:
+                    pl.plugins.append(f)
+                    pl.states[f] = PluginState.INACTIVE
+                    pl.origins[f] = name
+        txt = os.path.join(self.profilePath(), "plugins.txt")
+        if os.path.isfile(txt):
+            with open(txt, encoding="utf-8") as fh:
+                listed = {ln.strip().lstrip("*").lower(): ln.startswith("*") for ln in fh if ln.strip() and not ln.startswith("#")}
+            for p in pl.plugins:
+                if p.lower() in listed:
+                    pl.states[p] = PluginState.ACTIVE if listed[p.lower()] else PluginState.INACTIVE
         callbacks, self._next_refresh = getattr(self, "_next_refresh", []), []
         for cb in callbacks:
             cb()

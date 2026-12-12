@@ -21,7 +21,13 @@ with these exceptions:
   - Its scripts can go into MO2 as a mod.
   - Claude can't download it; walk the user through it.
   - The game should be launched from MO2 through the SKSEVR loader (`sksevr_loader.exe`).
-    Check `executables`.
+    Check `executables`. When the user launches it themselves, tell them to pick **SKSE** in
+    the drop-down next to MO2's **Run** button: the default "Skyrim VR" entry starts the game
+    without SKSE, so no DLL mods load. Check with `Documents\My Games\Skyrim VR\SKSE\sksevr.log`.
+  - SKSE plugins built for SE/AE fail with "Failed to find the id within the address library"
+    or a crash at load. Look for a VR build, or an older version: run `nexus files <id> --all`.
+    Example: MCM Helper 1.6.x needs SkyUI 6, but SkyUI VR is based on 5.2, so VR needs
+    MCM Helper 1.5.0.
 - **UI mods:** SkyUI has a separate VR version ("SkyUI VR"). Don't install the SE SkyUI on VR.
   Search for the VR one.
 - **ESL / light plugins:** Skyrim VR doesn't support light plugins without the
@@ -31,6 +37,18 @@ with these exceptions:
   - Keep an eye on the full-plugin limit (about 254 active full plugins).
 - **Anniversary Edition / Creation Club content and AE-only mods** (1.6.x requirements) don't
   apply to VR.
+- **Graphics:** ENB doesn't work in VR. Community Shaders dropped VR support in 2.x; 1.6.x was
+  the last VR build. Before suggesting a shader framework, check the mod page for current VR
+  support. Texture, mesh, weather, water and lighting-plugin mods are the safe route.
+
+## MO2 with SteamVR
+
+usvfs (MO2's virtual file system) hooks every program the game starts. If it hooks SteamVR's
+own programs, `vrdashboard.exe` can hold the VFS lock, and MO2 hangs ("not responding")
+while launching or after the game closes. Fix: add `vrdashboard.exe`, `vrserver.exe`,
+`vrmonitor.exe`, `vrcompositor.exe`, `vrwebhelper.exe` and `vrstartup.exe` to
+**Settings > Workarounds > Executables Blacklist**, and start SteamVR (or Virtual Desktop's
+SteamVR) before clicking Run in MO2. MO2 must be restarted for the change to apply.
 
 ## Choosing a file
 

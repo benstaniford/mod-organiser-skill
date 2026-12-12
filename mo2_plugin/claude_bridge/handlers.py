@@ -23,6 +23,18 @@ PLUGIN_EXTS = (".esp", ".esm", ".esl")
 ARCHIVE_EXTS = (".7z", ".zip", ".rar", ".fomod", ".001")
 IGNORED_DOWNLOAD_EXTS = (".meta", ".unfinished", ".part", ".tmp")
 
+# How long `install` waits for MO2's post-install refresh before giving up on
+# enabling the new plugins, and how many refreshes it tries.
+INSTALL_REFRESH_TIMEOUT_MS = 60_000
+INSTALL_REFRESH_ATTEMPTS = 3
+
+INSTALL_CANCELLED = (
+    "installation was cancelled or failed (check MO2's window). If MO2 asked "
+    "'No category found ... proceed without setting a category?', answering No "
+    "cancels the install: run it again and answer Yes (the category only affects "
+    "MO2's filter pane)."
+)
+
 # Games whose MO2 plugin reports no Nexus domain but whose mods live in another one.
 NEXUS_DOMAIN_FALLBACK = {"skyrimvr": "skyrimspecialedition", "fallout4vr": "fallout4"}
 
@@ -144,6 +156,9 @@ class Bridge:
         self.mobase = mobase
         self.call_later = call_later
         self.busy: str | None = None
+        # MO2 updates file origins (the VFS view) only on a refresh, so after a
+        # mod is moved or toggled the vfs.* answers are stale until then.
+        self._vfs_stale = False
         self._event_seq = 0
         self._download_events: list[dict[str, Any]] = []
         self._download_waiters: list[tuple[Callable[[dict[str, Any]], bool], Deferred]] = []
@@ -236,7 +251,8 @@ class Bridge:
 
     def refresh(self, p: dict[str, Any]) -> dict[str, Any]:
         self.org.refresh(bool(p.get("save", True)))
-        return {"refreshed": True}
+        self._vfs_stale = False
+        return {"refreshed": True, "saved": bool(p.get("save", True))}
 
     # ---------------------------------------------------------------- mods
 
@@ -341,6 +357,7 @@ class Bridge:
             raise BridgeError("no mod names given")
         active = bool(p.get("active", True))
         self.org.modList().setActive(names, active)
+        self._vfs_stale = True
         return {"names": names, "active": active}
 
     def mods_set_priority(self, p: dict[str, Any]) -> dict[str, Any]:
@@ -349,6 +366,7 @@ class Bridge:
         ml = self.org.modList()
         if not ml.setPriority(name, priority):
             raise BridgeError(f"MO2 refused to move '{name}' to priority {priority}")
+        self._vfs_stale = True
         return {"name": name, "priority": _safe(lambda: ml.priority(name), priority)}
 
     def mods_rename(self, p: dict[str, Any]) -> dict[str, Any]:
@@ -458,10 +476,44 @@ class Bridge:
         if not names:
             raise BridgeError("no plugin names given")
         active = bool(p.get("active", True))
+        saved = self._set_plugin_states({n: active for n in names})
+        return {"names": names, "active": active, "saved": saved}
+
+    def _set_plugin_states(self, wanted: dict[str, bool]) -> bool:
+        """Set plugin states in MO2 and write them to the profile's plugins.txt.
+
+        IPluginList.setState only changes MO2's in-memory list: nothing saves it,
+        and the next refresh reloads plugins.txt and undoes it. So the bridge
+        updates plugins.txt itself. MO2's own later saves write the same state.
+        Returns False if there was no plugins.txt to update.
+        """
+        pl = self.org.pluginList()
         ps = self.mobase.PluginState
-        for n in names:
-            self.org.pluginList().setState(n, ps.ACTIVE if active else ps.INACTIVE)
-        return {"names": names, "active": active}
+        was_active = {n: self._plugin_active(n) for n in wanted}
+        for n, active in wanted.items():
+            pl.setState(n, ps.ACTIVE if active else ps.INACTIVE)
+        path = os.path.join(_safe(self.org.profilePath, "") or "", "plugins.txt")
+        if not os.path.isfile(path):
+            return False
+        with open(path, "rb") as fh:
+            raw = fh.read()
+        newline = "\r\n" if b"\r\n" in raw else "\n"
+        lines = raw.decode("utf-8", errors="surrogateescape").splitlines()
+        index = {line.lstrip("*").strip().lower(): i for i, line in enumerate(lines)
+                 if line.strip() and not line.startswith("#")}
+        for n, active in wanted.items():
+            i = index.get(n.lower())
+            if i is not None:
+                lines[i] = ("*" if active else "") + lines[i].lstrip("*")
+            elif active and not was_active[n]:
+                # A plugin MO2 hasn't written yet. Plugins that were already
+                # active but unlisted are the game's own masters: leave them out.
+                lines.append("*" + n)
+        tmp = path + ".claude-tmp"
+        with open(tmp, "wb") as fh:
+            fh.write((newline.join(lines) + newline).encode("utf-8", errors="surrogateescape"))
+        os.replace(tmp, path)
+        return True
 
     def plugins_set_priority(self, p: dict[str, Any]) -> dict[str, Any]:
         name = self._resolve_plugin(p.get("name", ""))
@@ -642,35 +694,91 @@ class Bridge:
         before = set(ml.allMods())
         d = Deferred()
 
+        def done() -> None:
+            self.busy = None
+
         def run() -> None:
             self.busy = f"installing {os.path.basename(path)}"
             try:
+                plugins_before = {n.lower() for n in self.org.pluginList().pluginNames()}
                 mod = self.org.installMod(path, name)
                 if mod is None:
-                    d.reject("installation was cancelled or failed (check MO2's window)")
+                    d.reject(INSTALL_CANCELLED)
+                    done()
                     return
                 mod_name = mod.name()
                 if enable:
                     ml.setActive(mod_name, True)
-                d.resolve(
-                    {
-                        "mod": mod_name,
-                        "archive": path,
-                        "new": mod_name not in before,
-                        "enabled": enable,
-                        "priority": _safe(lambda: ml.priority(mod_name), -1),
-                        "path": _safe(mod.absolutePath, ""),
-                        "plugins": self._mod_plugin_files(mod),
-                        "version": _version_str(_safe(mod.version)),
-                    }
-                )
+                result = {
+                    "mod": mod_name,
+                    "archive": path,
+                    "new": mod_name not in before,
+                    "enabled": enable,
+                    "priority": _safe(lambda: ml.priority(mod_name), -1),
+                    "path": _safe(mod.absolutePath, ""),
+                    "plugins": self._mod_plugin_files(mod),
+                    "version": _version_str(_safe(mod.version)),
+                    "plugins_enabled": [],
+                    "plugins_not_found": [],
+                }
             except Exception as exc:  # never let an exception escape into Qt
                 d.reject(f"install failed: {exc}")
-            finally:
-                self.busy = None
+                done()
+                return
+            if not (enable and result["plugins"]):
+                d.resolve(result)
+                done()
+                return
+            self._enable_new_plugins_after_refresh(result, plugins_before, d, done)
 
         self.call_later(0, run)
         return d
+
+    def _enable_new_plugins_after_refresh(
+        self, result: dict[str, Any], plugins_before: set[str], d: Deferred, done: Callable[[], None]
+    ) -> None:
+        """Enable the plugins an install added, once MO2's plugin list knows them.
+
+        The new mod's plugins only join the plugin list after MO2's asynchronous
+        refresh. Enabling them earlier fails with "Plugin not found". Plugins that
+        were already in the list (a reinstall) keep their current state.
+        """
+        new_files = [f for f in result["plugins"] if f.lower() not in plugins_before]
+        attempts = [0]
+
+        def finish() -> None:
+            try:
+                names = {n.lower(): n for n in self.org.pluginList().pluginNames()}
+                missing = [f for f in new_files if f.lower() not in names]
+                if missing and attempts[0] < INSTALL_REFRESH_ATTEMPTS:
+                    attempts[0] += 1
+                    self.org.onNextRefresh(finish, False)
+                    self.org.refresh(True)
+                    return
+                found = [names[f.lower()] for f in new_files if f.lower() in names]
+                if found:
+                    self._set_plugin_states({n: True for n in found})
+                result["plugins_enabled"] = found
+                result["plugins_not_found"] = missing
+                result["priority"] = _safe(lambda: self.org.modList().priority(result["mod"]), result["priority"])
+                self._vfs_stale = False
+                d.resolve(result)
+            except Exception as exc:
+                d.reject(f"installed '{result['mod']}' but could not enable its plugins: {exc}")
+            finally:
+                if d.done:
+                    done()
+
+        def timed_out() -> None:
+            if not d.done:
+                result["plugins_not_found"] = new_files
+                result["warning"] = "MO2 did not finish refreshing in time; enable the plugins with `plugins enable`"
+                d.resolve(result)
+                done()
+
+        self.org.onNextRefresh(finish, False)
+        self.org.refresh(True)
+        self.call_later(INSTALL_REFRESH_TIMEOUT_MS, timed_out)
 
     # ---------------------------------------------------------------- vfs
 
@@ -678,7 +786,35 @@ class Bridge:
     def _norm_rel(path: str) -> str:
         return path.replace("/", "\\").strip("\\")
 
-    def vfs_origin(self, p: dict[str, Any]) -> dict[str, Any]:
+    def _with_fresh_vfs(self, compute: Callable[[], Any]) -> Any:
+        """Run `compute` now, or after a refresh if mods moved or changed since the last one."""
+        if not self._vfs_stale:
+            return compute()
+        d = Deferred()
+
+        def go() -> None:
+            self._vfs_stale = False
+            try:
+                d.resolve(compute())
+            except BridgeError as exc:
+                d.reject(str(exc))
+            except Exception as exc:
+                d.reject(f"vfs query failed: {exc}")
+
+        self.org.onNextRefresh(go, False)
+        self.org.refresh(True)
+        return d
+
+    def vfs_origin(self, p: dict[str, Any]) -> Any:
+        return self._with_fresh_vfs(lambda: self._vfs_origin(p))
+
+    def vfs_ls(self, p: dict[str, Any]) -> Any:
+        return self._with_fresh_vfs(lambda: self._vfs_ls(p))
+
+    def vfs_conflicts(self, p: dict[str, Any]) -> Any:
+        return self._with_fresh_vfs(lambda: self._vfs_conflicts(p))
+
+    def _vfs_origin(self, p: dict[str, Any]) -> dict[str, Any]:
         rel = self._norm_rel(p.get("path", ""))
         if not rel:
             raise BridgeError("path is required (relative to Data)")
@@ -690,7 +826,7 @@ class Bridge:
             "real_path": _safe(lambda: self.org.resolvePath(rel), "") or "",
         }
 
-    def vfs_ls(self, p: dict[str, Any]) -> dict[str, Any]:
+    def _vfs_ls(self, p: dict[str, Any]) -> dict[str, Any]:
         rel = self._norm_rel(p.get("path", ""))
         dirs = sorted(self.org.listDirectories(rel) or [], key=str.lower)
         files = []
@@ -702,7 +838,7 @@ class Bridge:
         files.sort(key=lambda x: x["name"].lower())
         return {"path": rel, "directories": dirs, "files": files}
 
-    def vfs_conflicts(self, p: dict[str, Any]) -> dict[str, Any]:
+    def _vfs_conflicts(self, p: dict[str, Any]) -> dict[str, Any]:
         name = self._resolve_mod(p.get("name", ""))
         mod = self.org.modList().getMod(name)
         root = mod.absolutePath()

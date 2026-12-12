@@ -32,7 +32,7 @@ def table(rows: list[dict[str, Any]], columns: list[tuple[str, str]], max_width:
         elif isinstance(v, (list, tuple)):
             v = ", ".join(str(x) for x in v)
         s = "" if v is None else str(v)
-        return s if len(s) <= max_width else s[: max_width - 1] + "…"
+        return s if len(s) <= max_width else s[: max_width - 1] + "â€¦"
 
     cells = [[cell(r, k) for k, _ in columns] for r in rows]
     widths = [max(len(h), *(len(c[i]) for c in cells)) for i, (_, h) in enumerate(columns)]
@@ -211,6 +211,12 @@ def r_install(res: dict[str, Any], _a: argparse.Namespace) -> str:
     lines = [f"{verb} '{res['mod']}' (priority {res['priority']}, {'enabled' if res['enabled'] else 'disabled'})"]
     if res["plugins"]:
         lines.append("Plugins: " + ", ".join(res["plugins"]))
+    if res.get("plugins_enabled"):
+        lines.append("Enabled plugins: " + ", ".join(res["plugins_enabled"]))
+    if res.get("plugins_not_found"):
+        lines.append("Not in the plugin list yet: " + ", ".join(res["plugins_not_found"]))
+    if res.get("warning"):
+        lines.append("Warning: " + res["warning"])
     return "\n".join(lines)
 
 
@@ -289,13 +295,16 @@ def c_status(ctx: Ctx) -> Any:
 
 
 def c_refresh(ctx: Ctx) -> Any:
-    return ctx.call("refresh", {"save": True})
+    return ctx.call("refresh", {"save": not ctx.args.no_save})
+
+
+def _state(a: argparse.Namespace) -> str:
+    return "active" if a.active else "inactive" if a.inactive else a.state or "all"
 
 
 def c_mods_list(ctx: Ctx) -> Any:
     a = ctx.args
-    state = "active" if a.active else "inactive" if a.inactive else "all"
-    return ctx.call("mods.list", {"filter": a.filter, "state": state, "separators": not a.no_separators})
+    return ctx.call("mods.list", {"filter": a.filter, "state": _state(a), "separators": not a.no_separators})
 
 
 def c_mods_info(ctx: Ctx) -> Any:
@@ -330,8 +339,7 @@ def c_mods_separator(ctx: Ctx) -> Any:
 
 def c_plugins_list(ctx: Ctx) -> Any:
     a = ctx.args
-    state = "active" if a.active else "inactive" if a.inactive else "all"
-    return ctx.call("plugins.list", {"filter": a.filter, "state": state})
+    return ctx.call("plugins.list", {"filter": a.filter, "state": _state(a)})
 
 
 def c_plugins_enable(ctx: Ctx) -> Any:
@@ -469,7 +477,8 @@ def build_parser() -> argparse.ArgumentParser:
         return g.add_subparsers(dest="action", metavar="ACTION", required=True)
 
     cmd(sub, "status", c_status, r_status, "show MO2, instance, profile and game details")
-    cmd(sub, "refresh", c_refresh, r_message("refreshed"), "make MO2 rescan mods and plugins")
+    p = cmd(sub, "refresh", c_refresh, lambda r, _a: "refreshed" + ("" if r.get("saved", True) else " (unsaved changes discarded)"), "make MO2 rescan mods and plugins")
+    p.add_argument("--no-save", action="store_true", help="don't save the mod list first (discards unsaved changes)")
 
     mods = group("mods", "list and change mods (left pane)")
     p = cmd(mods, "list", c_mods_list, r_mods, "list mods in priority order")
@@ -477,6 +486,7 @@ def build_parser() -> argparse.ArgumentParser:
     st = p.add_mutually_exclusive_group()
     st.add_argument("--active", action="store_true", help="only enabled mods")
     st.add_argument("--inactive", action="store_true", help="only disabled mods")
+    st.add_argument("--state", choices=("all", "active", "inactive"), help="same as --active / --inactive")
     p.add_argument("--no-separators", action="store_true", help="hide separators")
     p = cmd(mods, "info", c_mods_info, r_mod_info, "details of one mod")
     p.add_argument("name")
@@ -500,8 +510,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = cmd(plugins, "list", c_plugins_list, r_plugins, "list plugins in load order")
     p.add_argument("--filter")
     st = p.add_mutually_exclusive_group()
-    st.add_argument("--active", action="store_true")
-    st.add_argument("--inactive", action="store_true")
+    st.add_argument("--active", action="store_true", help="only enabled plugins")
+    st.add_argument("--inactive", action="store_true", help="only disabled plugins")
+    st.add_argument("--state", choices=("all", "active", "inactive"), help="same as --active / --inactive")
     for action, fn, verb in (("enable", c_plugins_enable, "enable"), ("disable", c_plugins_disable, "disable")):
         p = cmd(plugins, action, fn, lambda r, _a, v=verb: f"{v}d: {', '.join(r['names'])}", f"{verb} plugins")
         p.add_argument("names", nargs="+")
