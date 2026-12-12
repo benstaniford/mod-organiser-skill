@@ -1,6 +1,6 @@
 ---
 name: mo2
-description: Install, enable, disable, reorder and inspect Skyrim (and other Bethesda game) mods in Mod Organizer 2 through the `mo2` CLI and its Claude Bridge plugin. Use whenever the user asks to install or find a mod, set up a mod list, fix load order or missing masters, check what mods or plugins they have, look up a mod on Nexus Mods, resolve file conflicts, or launch the game/SKSE through MO2 Ã¢â‚¬â€ even if they just say "add X to my Skyrim" or "what's in my mod list".
+description: Install, enable, disable, reorder and inspect Skyrim (and other Bethesda game) mods in Mod Organizer 2 through the `mo2` CLI and its Claude Bridge plugin. Use whenever the user asks to install or find a mod, set up a mod list, fix load order or missing masters, check what mods or plugins they have, look up a mod on Nexus Mods, resolve file conflicts, or launch the game/SKSE through MO2 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â even if they just say "add X to my Skyrim" or "what's in my mod list".
 ---
 
 # Mod Organizer 2 via the `mo2` CLI
@@ -58,6 +58,9 @@ and to the public Nexus Mods API. MO2 must be running.
    - The result gives `mod`, `priority` and `plugins`. Unless you pass `--no-enable`, the mod
      is enabled and the plugins the install added are enabled and saved (`plugins_enabled`).
 6. **Verify:**
+   - If an installer (FOMOD) result has empty `plugins` when patches were expected, the user's
+     selections didn't install. List the archive with 7-Zip and either re-run the install or
+     extract the specific patch plugins into the mod folder, then `refresh` and `plugins enable`.
    - Enable anything in `plugins_not_found` with `plugins enable`, then check it with
      `plugins list --filter <plugin> --json`. For a reinstall, existing plugins keep their
      state.
@@ -72,7 +75,11 @@ and to the public Nexus Mods API. MO2 must be running.
 - **Enable/disable:** `mods enable|disable <name>...`, `plugins enable|disable <file>...`.
 - **Order:**
   - `mods priority <name> <n>`: a higher number wins file conflicts.
-  - `plugins move <file> <n>`: priority in the load order. ESMs stay at the top.
+  - `plugins move <file> <n>`: priority in the load order. ESMs stay at the top, and MO2 won't
+    move a plugin above one of its masters: to move a mod's plugin and its patches, move the
+    master first, then each patch.
+  - With DynDOLOD installed, keep `DynDOLOD.esp` and `Occlusion.esp` last: move new plugins
+    to the priority `DynDOLOD.esp` has.
   - Re-check `plugins missing-masters` after reordering.
 - **Organise:** `mods separator "<label>" --priority <n>`.
 - **Conflicts:**
