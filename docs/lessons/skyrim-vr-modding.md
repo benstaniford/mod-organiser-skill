@@ -95,6 +95,11 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   installing. The fix was PapyrusUtil VR 3.6b, a MISCELLANEOUS file on the PapyrusUtil SE page
   (`nexus files 13048 --all`), installed as its own mod above Campfire so that its DLL and
   scripts win.
+- **Check what a face mod already covers before adding eye mods.** Nordic Faces ships
+  1024px eye textures for 70 vanilla eyes, including Argonian eyes. The Eyes of Beauty SSE only
+  adds new chargen eyes (283 new HDPT records, no vanilla textures), so NPCs never use it.
+  Fia's Eyes' default retexture is 512px, so letting it win would lower NPC eye resolution.
+  Compare `vfs conflicts` and the DDS sizes before you recommend an overlapping texture mod.
 - **Verify FOMOD results by checksum, not by file names.** Large installers such as Embers XD
   pick variants through conditional patterns, so the same file names appear whatever you
   choose. Two Embers XD reruns silently kept the default particle lights and then installed
