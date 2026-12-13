@@ -95,5 +95,18 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   installing. The fix was PapyrusUtil VR 3.6b, a MISCELLANEOUS file on the PapyrusUtil SE page
   (`nexus files 13048 --all`), installed as its own mod above Campfire so that its DLL and
   scripts win.
+- **Verify FOMOD results by checksum, not by file names.** Large installers such as Embers XD
+  pick variants through conditional patterns, so the same file names appear whatever you
+  choose. Two Embers XD reruns silently kept the default particle lights and then installed
+  "ESP only". To check: list the archive with `7z l -slt` (it has CRCs), map each `pattern` in
+  ModuleConfig.xml to its target paths, and compare against CRCs of the installed files.
+  The same method recovers an old install's choices before you reinstall it.
+- **Reinstall into a new mod name** ("Embers XD (CS)") and keep the old mod disabled until
+  the new one checks out. Plugins with the same names keep their load-order slots when the
+  origin changes.
+- **Community Shaders forks for VR (late 2026):** CSX (166950) and Open Shaders (180419) both
+  support VR. CSX was chosen for its VR tooling (foveated rendering, live render scale,
+  presets). With Lux and Lux Orbis, set Embers XD particle lights to "None (CS/OS)" so fires
+  aren't lit twice.
 - **MO2 won't move a plugin above its master.** When reordering a block, move the masters
   first, then their patches.
