@@ -42,6 +42,24 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   choice; SFO changes the look more. Both have DynDOLOD 3 LOD add-ons. Pick the add-on's
   "Performance" variant and match its colour/size options to the main mod's.
 
+- **Lanterns of Skyrim II clashes with Lux Orbis.** Its own page says so: both overhaul
+  exterior lighting. With Lux Orbis installed, skip it.
+- **Majestic Mountains works alongside Cathedral Landscapes and 202X.** Load MM's mod and
+  plugins before Cathedral Landscapes (Cathedral's page says so), let MM override SMIM's rock
+  meshes, and skip MM's Effect Meshes when Realistic Water Two is installed. With SE 1.7
+  masters, pick the "AE version" landscape ESM. Install its DynDOLOD 3 LOD pack and rerun
+  TexGen and DynDOLOD.
+
+## Audio
+
+- **Sound Record Distributor 1.5.4 works in VR** (headset-tested 2026-12-13), although its
+  page doesn't say so. Its DLL is built with CommonLibSSE-NG and has VR address-library
+  support. To check a DLL whose page is silent, search its strings for "VR Address Library"
+  or `version-{}.csv`. That makes Audio Overhaul for Skyrim 4.x usable in VR: install SRD,
+  then AOS with no addons, then AOS–ISC Integration, in plugin order AOS > Immersive Sounds
+  Compendium > integration. SRD distributes the region sounds at runtime, so AOS needs no
+  Cathedral Weathers patch.
+
 ## DynDOLOD 3 in VR
 
 - **Setup:**

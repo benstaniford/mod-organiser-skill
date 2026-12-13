@@ -28,6 +28,10 @@ with these exceptions:
     or a crash at load. Look for a VR build, or an older version: run `nexus files <id> --all`.
     Example: MCM Helper 1.6.x needs SkyUI 6, but SkyUI VR is based on 5.2, so VR needs
     MCM Helper 1.5.0.
+  - If the page says nothing about VR, check the DLL itself: extract it and search its strings
+    for "VR Address Library" or `version-{}.csv`. CommonLibSSE-NG builds that contain them
+    support VR. Sound Record Distributor (needed by Audio Overhaul for Skyrim) is like this
+    and is headset-tested. Tell the user the support is unconfirmed by the author.
 - **UI mods:** SkyUI has a separate VR version ("SkyUI VR"). Don't install the SE SkyUI on VR.
   Search for the VR one.
 - **ESL / light plugins:** Skyrim VR doesn't support light plugins without the
