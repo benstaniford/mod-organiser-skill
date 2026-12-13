@@ -221,3 +221,22 @@ def test_connection_reset_is_a_clean_error(monkeypatch, tmp_path, capsys):
     body = json.loads(out)
     assert code == 1 and body["ok"] is False
     assert "lost the connection" in body["error"] or "closed the connection" in body["error"]
+
+
+def test_find_bridges_prunes_dead_and_foreign_pids(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+
+    from mo2cli import client
+
+    monkeypatch.setenv("MO2_BRIDGE_DIR", str(tmp_path))
+    monkeypatch.delenv("MO2_BRIDGE_SKIP_PID_CHECK", raising=False)
+    done = subprocess.Popen([sys.executable, "-c", "pass"])
+    done.wait()
+    (tmp_path / f"{done.pid}.json").write_text(json.dumps({"pid": done.pid, "port": 1}))
+    # A live process that is not MO2 (as when Windows reuses a dead MO2's PID).
+    (tmp_path / f"{os.getpid()}.json").write_text(json.dumps({"pid": os.getpid(), "port": 1}))
+    assert client.find_bridges() == []
+    assert not (tmp_path / f"{done.pid}.json").exists()  # dead: file removed
+    if sys.platform == "win32":  # alive but not MO2: its MO2 is gone too
+        assert not (tmp_path / f"{os.getpid()}.json").exists()

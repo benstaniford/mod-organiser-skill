@@ -39,7 +39,14 @@ def _pid_alive(pid: int) -> bool:
             code = ctypes.c_ulong()
             if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
                 return False
-            return code.value == 259  # STILL_ACTIVE
+            if code.value != 259:  # STILL_ACTIVE
+                return False
+            # Windows reuses PIDs: a stale discovery file can name some other program.
+            buf = ctypes.create_unicode_buffer(1024)
+            size = ctypes.c_ulong(len(buf))
+            if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+                return os.path.basename(buf.value).lower() == "modorganizer.exe"
+            return True
         finally:
             kernel32.CloseHandle(handle)
     try:
@@ -63,6 +70,11 @@ def find_bridges() -> list[dict[str, Any]]:
         except (OSError, ValueError):
             continue
         if not os.environ.get("MO2_BRIDGE_SKIP_PID_CHECK") and not _pid_alive(int(info.get("pid", 0))):
+            # Left behind by an MO2 that crashed or was killed: tidy it away.
+            try:
+                os.remove(os.path.join(root, f))
+            except OSError:
+                pass
             continue
         found.append(info)
     found.sort(key=lambda i: i.get("started", 0), reverse=True)
