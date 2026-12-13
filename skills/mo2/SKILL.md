@@ -21,9 +21,12 @@ and to the public Nexus Mods API. MO2 must be running.
 - Never run `mods remove` (it deletes the folder) or disable large parts of a mod list without
   the user's explicit go-ahead. Prefer `mods disable` when in doubt.
 - Do one install at a time. While an install is in progress, the bridge reports `busy`.
-- Downloads need the user (no Nexus Premium). Claude can't download from Nexus directly.
-  Open the page with `nexus open`, ask the user to click, then wait (see the workflow below).
-  Don't try to script the website.
+- Nexus downloads go through the website (no Nexus Premium). Claude may click **Slow
+  download** itself in the user's Chrome with Claude in Chrome (see the workflow below).
+  Only that click: never click Fast download or Premium offers, never log in for the user,
+  and never fetch or scrape the download link yourself. If the Chrome tools aren't available,
+  permission is refused, or the user isn't logged in to Nexus, open the page with `nexus open`
+  and ask the user to click.
 - Don't run the game unless asked.
 
 ## Install a mod by name
@@ -40,17 +43,32 @@ and to the public Nexus Mods API. MO2 must be running.
 3. **Pick the file:** `nexus files <id> --json`. Choose the right MAIN file (VR build if one
    exists; otherwise SE 1.5.97 builds are usually the compatible ones for VR). Note the
    `file_id`.
-4. **Download:** `nexus open <id> --file <file_id> --json` opens the "Mod Manager Download"
-   page in the user's browser.
-   - Tell the user: *"Click **Slow download** on the page that just opened; MO2 will pick it
-     up."*
-   - Then run `downloads wait --nexus-id <id> --file-id <file_id> --json` (default timeout
-     600 s; use a long Bash timeout, or run it in the background). For an old file
-     (`nexus files --all`) the page is slower to find the button; pass `--timeout 3600`.
-   - If the archive is already downloaded, this returns at once with `already_present: true`.
+4. **Download:** first check `downloads list --filter <name> --json`; skip this step if the
+   archive is already there.
+   - **With Claude in Chrome** (preferred; follow the `claude-in-chrome` skill to load its
+     tools):
+     1. `nexus open <id> --file <file_id> --print-only --json` gives the "Mod Manager Download"
+        page `url` without opening the default browser.
+     2. Open that URL in a new Chrome tab, find the **Slow download** button and click it.
+        Nexus counts down for a few seconds, then hands an `nxm://` link to MO2.
+     3. The first time, Chrome shows its own "Open Mod Organizer?" prompt, which the extension
+        can't click. Ask the user to tick **Always allow www.nexusmods.com…** and click
+        **Open**. It won't come back.
+     4. Run `downloads wait --nexus-id <id> --file-id <file_id> --timeout 120 --json`. On a
+        timeout, screenshot the tab to see why (login wall, button not found, prompt still
+        open).
+   - **Without it:** `nexus open <id> --file <file_id> --json` opens the page in the user's
+     browser. Tell them: *"Click **Slow download** on the page that just opened; MO2 will pick
+     it up."* Then run `downloads wait --nexus-id <id> --file-id <file_id> --json` (default
+     timeout 600 s; use a long Bash timeout, or run it in the background). For an old file
+     (`nexus files --all`) the user needs longer to find the button; pass `--timeout 3600`.
+   - If the archive is already downloaded, `downloads wait` returns at once with
+     `already_present: true`.
 5. **Install:** `install "<file name from the wait result>" --json`.
-   - If the archive is a FOMOD installer, MO2 shows a dialog. Tell the user before you run it,
-     and suggest the options they should pick, based on the mod page.
+   - A simple archive installs without MO2's Quick Install dialog; pass `--name` to choose
+     the mod name. (`--interactive` brings the dialog back.)
+   - If the archive is a FOMOD or BAIN installer, MO2 shows its wizard. Tell the user before
+     you run it, and suggest the options they should pick, based on the mod page.
    - The command blocks until they finish (`--timeout` defaults to 3600 s; set the Bash
      timeout to match or run it in the background).
    - MO2 may ask *"No category found ... proceed without setting a category?"*. Tell the user

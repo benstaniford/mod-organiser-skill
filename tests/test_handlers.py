@@ -219,6 +219,50 @@ def test_install_cancelled_and_ambiguous(bridge, org, sched):
     assert not d.ok and "cancelled" in d.value
 
 
+def test_install_skips_quick_install_dialog_and_restores_setting(bridge, org, sched):
+    org.add_download("Simple-1.7z")
+    org.install_result = "Simple"
+    d = bridge.dispatch("install", {"archive": "Simple-1.7z"})
+    sched.flush()
+    assert d.ok, d.value
+    assert org.silent_seen == [True]
+    assert org.pluginSetting("Simple Installer", "silent") is False
+
+
+def test_install_keeps_users_silent_setting(bridge, org, sched):
+    org.add_download("Simple-1.7z")
+    org.install_result = "Simple"
+    org.setPluginSetting("Simple Installer", "silent", "true")  # as a string, like an ini value
+    d = bridge.dispatch("install", {"archive": "Simple-1.7z"})
+    sched.flush()
+    assert d.ok and org.pluginSetting("Simple Installer", "silent") is True
+
+
+def test_install_restores_silent_when_cancelled_or_raising(bridge, org, sched):
+    org.add_download("Simple-1.7z")
+    d = bridge.dispatch("install", {"archive": "Simple-1.7z"})  # install_result None: cancelled
+    sched.flush()
+    assert not d.ok and org.silent_seen == [True]
+    assert org.pluginSetting("Simple Installer", "silent") is False
+
+    def boom(f, n=""):
+        raise RuntimeError("boom")
+
+    org.installMod = boom
+    d = bridge.dispatch("install", {"archive": "Simple-1.7z"})
+    sched.flush()
+    assert not d.ok and "boom" in d.value
+    assert org.pluginSetting("Simple Installer", "silent") is False
+
+
+def test_install_interactive_shows_quick_install(bridge, org, sched):
+    org.add_download("Simple-1.7z")
+    org.install_result = "Simple"
+    d = bridge.dispatch("install", {"archive": "Simple-1.7z", "interactive": True})
+    sched.flush()
+    assert d.ok and org.silent_seen == [False]
+
+
 def test_vfs(bridge, org):
     org.add_mod("Base", {"textures\\a.dds": ""})
     org.add_mod("Retex", {"textures\\a.dds": "", "textures\\b.dds": ""})

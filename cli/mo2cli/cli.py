@@ -386,7 +386,7 @@ def c_install(ctx: Ctx) -> Any:
     a = ctx.args
     return ctx.call(
         "install",
-        {"archive": a.archive, "name": a.name, "enable": not a.no_enable},
+        {"archive": a.archive, "name": a.name, "enable": not a.no_enable, "interactive": a.interactive},
         timeout=a.timeout,
     )
 
@@ -435,7 +435,7 @@ def c_nexus_open(ctx: Ctx) -> Any:
     return {
         "url": url,
         "opened": not a.print_only,
-        "next": f"Ask the user to click 'Slow download' (Mod Manager Download), then run: "
+        "next": f"Click 'Slow download' on the page (with Claude in Chrome, or ask the user), then run: "
         f"mo2 downloads wait --nexus-id {a.mod_id}" + (f" --file-id {a.file}" if a.file else ""),
     }
 
@@ -543,6 +543,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("archive", help="file name in the downloads folder (or part of it), or a full path")
     p.add_argument("--name", help="suggested mod name")
     p.add_argument("--no-enable", action="store_true", help="leave the new mod disabled")
+    p.add_argument("--interactive", action="store_true", help="show MO2's Quick Install dialog for simple archives (skipped by default)")
     p.add_argument("--timeout", type=float, default=3600, help="seconds to wait for the user to finish installer dialogs")
 
     vfs = group("vfs", "the virtual Data folder MO2 builds")

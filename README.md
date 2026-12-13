@@ -38,13 +38,16 @@ Ask Claude, for example "install SkyUI VR in MO2". The skill:
 
 1. Searches Nexus and checks the mod's requirements.
 2. Picks the right file.
-3. Opens its download page in your browser. You click **Slow download**.
+3. Opens its download page and clicks **Slow download** for you in Chrome (with the Claude in
+   Chrome extension). Without the extension, it opens the page and you click.
 4. Waits for MO2 to finish the download.
-5. Installs and enables the mod. You click through any FOMOD dialog in MO2.
+5. Installs and enables the mod. MO2's Quick Install dialog is skipped; you click through
+   any FOMOD or BAIN wizard.
 6. Checks for missing masters.
 
-Downloading needs your click because, without Nexus Premium, Nexus only gives out download
-links through its website.
+Downloading goes through the website because, without Nexus Premium, Nexus only gives out
+download links there. The first time, Chrome asks whether nexusmods.com may open Mod
+Organizer: tick **Always allow** and click **Open**.
 
 Or use the CLI yourself:
 

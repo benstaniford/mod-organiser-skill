@@ -248,6 +248,8 @@ class FakeOrganizer:
         self.install_result: str | None = None  # mod name installMod creates
         self.refreshed = 0
         self.refresh_saves: list[bool] = []
+        self.plugin_settings: dict[tuple[str, str], Any] = {("Simple Installer", "silent"): False}
+        self.silent_seen: list[Any] = []  # Simple Installer "silent" at each installMod
         for d in ("mods", "downloads", "overwrite"):
             os.makedirs(os.path.join(root, d), exist_ok=True)
 
@@ -349,7 +351,14 @@ class FakeOrganizer:
     def createMod(self, name: GuessedString) -> FakeMod:
         return self.add_mod(str(name), active=False)
 
+    def pluginSetting(self, plugin: str, key: str) -> Any:
+        return self.plugin_settings.get((plugin, key))
+
+    def setPluginSetting(self, plugin: str, key: str, value: Any) -> None:
+        self.plugin_settings[(plugin, key)] = value
+
     def installMod(self, filename: str, name_suggestion: str = "") -> FakeMod | None:
+        self.silent_seen.append(self.pluginSetting("Simple Installer", "silent"))
         if self.install_result is None:
             return None
         name = name_suggestion or self.install_result

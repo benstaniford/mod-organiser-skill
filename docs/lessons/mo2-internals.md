@@ -46,6 +46,11 @@ came from reading MO2's source, the function is named.
 - **A refresh requested from inside an `onNextRefresh` callback is dropped**, so the next
   callback never comes. Leave the callback with `call_later(0, ...)` first. `tests/fakes.py`
   models this.
+- **The Quick Install dialog has an off switch.** MO2's Simple Installer reads its `silent`
+  plugin setting (`Simple%20Installer\silent` under `[Plugins]` in `ModOrganizer.ini`). When it
+  is true, plain archives install under the guessed name without a dialog. Archives that aren't
+  simple still go to the FOMOD or BAIN wizard. The bridge turns it on only around its own
+  `installMod` call and then restores the user's value.
 - **"No category found" prompt.** MO2 asks this after some installs. Answering No cancels the
   install, so `installMod` returns `None`.
 

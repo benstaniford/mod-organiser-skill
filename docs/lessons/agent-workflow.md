@@ -4,8 +4,13 @@ These are lessons on running a long modding session with a person in the loop.
 
 ## Downloads and installs
 
-- **One install at a time.** Opening several Nexus pages at once is fine: the user clicks each
-  **Slow download**, and the `downloads wait` calls can queue up in a background job.
+- **One install at a time.** Downloading several files at once is fine: click (or have the user
+  click) each **Slow download**, and the `downloads wait` calls can queue up in a background
+  job.
+- **Claude can click Slow download through Claude in Chrome.** It's the user's own browser and
+  Nexus login, and the same click the user would make. Chrome then shows a native "Open Mod
+  Organizer?" prompt that the extension can't click. Have the user tick **Always allow** once.
+  Don't go further than that click: no logging in, no Premium offers, no fetching the link.
 - **Read the FOMOD before the user clicks through.** Pull `fomod/ModuleConfig.xml` out of the
   archive with 7-Zip into its own scratch folder, then summarise the steps and options with a
   script run under `python -I`, kept outside that folder. That way the user gets a

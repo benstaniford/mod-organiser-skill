@@ -27,6 +27,8 @@ IGNORED_DOWNLOAD_EXTS = (".meta", ".unfinished", ".part", ".tmp")
 # enabling the new plugins, and how many refreshes it tries.
 INSTALL_REFRESH_TIMEOUT_MS = 60_000
 INSTALL_REFRESH_ATTEMPTS = 3
+# MO2's Simple Installer skips its "Quick Install" dialog when this setting is on.
+SIMPLE_INSTALLER = "Simple Installer"
 
 INSTALL_CANCELLED = (
     "installation was cancelled or failed (check MO2's window). If MO2 asked "
@@ -719,6 +721,7 @@ class Bridge:
         path = self._resolve_archive(p.get("archive", ""))
         name = p.get("name") or ""
         enable = bool(p.get("enable", True))
+        quiet = not p.get("interactive", False)
         ml = self.org.modList()
         before = set(ml.allMods())
         d = Deferred()
@@ -730,7 +733,7 @@ class Bridge:
             self.busy = f"installing {os.path.basename(path)}"
             try:
                 plugins_before = {n.lower() for n in self.org.pluginList().pluginNames()}
-                mod = self.org.installMod(path, name)
+                mod = self._install_mod(path, name, quiet)
                 if mod is None:
                     d.reject(INSTALL_CANCELLED)
                     done()
@@ -760,6 +763,28 @@ class Bridge:
 
         self.call_later(0, run)
         return d
+
+    def _install_mod(self, path: str, name: str, quiet: bool) -> Any:
+        """Call `installMod`. With `quiet`, MO2's Simple Installer is switched to
+        silent for this one call, so a plain archive installs without the Quick
+        Install dialog. Wizards (FOMOD, BAIN) still show. The user's own setting
+        is restored as soon as `installMod` returns, so installs started from
+        MO2's window are unaffected."""
+        if not quiet:
+            return self.org.installMod(path, name)
+        prev = _safe(lambda: self.org.pluginSetting(SIMPLE_INSTALLER, "silent"), None)
+        try:
+            self.org.setPluginSetting(SIMPLE_INSTALLER, "silent", True)
+        except Exception:
+            return self.org.installMod(path, name)  # no Simple Installer: just install
+        try:
+            return self.org.installMod(path, name)
+        finally:
+            try:
+                was_on = prev.strip().lower() == "true" if isinstance(prev, str) else bool(prev)
+                self.org.setPluginSetting(SIMPLE_INSTALLER, "silent", was_on)
+            except Exception:
+                pass
 
     def _activate_after_refresh(
         self, result: dict[str, Any], plugins_before: set[str], d: Deferred, done: Callable[[], None]
