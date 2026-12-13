@@ -28,6 +28,10 @@ with these exceptions:
     or a crash at load. Look for a VR build, or an older version: run `nexus files <id> --all`.
     Example: MCM Helper 1.6.x needs SkyUI 6, but SkyUI VR is based on 5.2, so VR needs
     MCM Helper 1.5.0.
+  - Mods marked "SE/VR" can still bundle an SE-only DLL (Campfire bundles PapyrusUtil SE).
+    List the archive's `SKSE\Plugins` before installing, and add the VR build of the DLL as a
+    higher-priority mod. Check `nexus files <id> --all` for VR builds hidden among the
+    MISCELLANEOUS files.
   - If the page says nothing about VR, check the DLL itself: extract it and search its strings
     for "VR Address Library" or `version-{}.csv`. CommonLibSSE-NG builds that contain them
     support VR. Sound Record Distributor (needed by Audio Overhaul for Skyrim) is like this

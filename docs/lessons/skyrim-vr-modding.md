@@ -90,5 +90,10 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
 - **Patch hubs whose FOMOD checks which plugins exist** (the Lux Patch Hub) pick the right
   patches by themselves. Check beforehand what they will tick, and leave the "non automated"
   pages empty.
+- **"Supports VR" mods can still bundle SE DLLs.** Campfire 1.12.1SEVR ships the 2018 SE
+  `PapyrusUtil.dll`, which refuses the VR runtime. List every archive's `SKSE\Plugins` before
+  installing. The fix was PapyrusUtil VR 3.6b, a MISCELLANEOUS file on the PapyrusUtil SE page
+  (`nexus files 13048 --all`), installed as its own mod above Campfire so that its DLL and
+  scripts win.
 - **MO2 won't move a plugin above its master.** When reordering a block, move the masters
   first, then their patches.
