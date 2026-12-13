@@ -263,6 +263,15 @@ def test_install_interactive_shows_quick_install(bridge, org, sched):
     assert d.ok and org.silent_seen == [False]
 
 
+def test_download_event_never_raises_into_mo2(bridge, org, monkeypatch):
+    def boom(_path):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(bridge, "_download_record", boom)
+    monkeypatch.setattr(org.downloadManager(), "downloadPath", lambda i: "x.7z", raising=False)
+    bridge.on_download_event(1, "complete")  # must not raise
+
+
 def test_vfs(bridge, org):
     org.add_mod("Base", {"textures\\a.dds": ""})
     org.add_mod("Retex", {"textures\\a.dds": "", "textures\\b.dds": ""})

@@ -11,6 +11,13 @@ These are lessons on running a long modding session with a person in the loop.
   Nexus login, and the same click the user would make. Chrome then shows a native "Open Mod
   Organizer?" prompt that the extension can't click. Have the user tick **Always allow** once.
   Don't go further than that click: no logging in, no Premium offers, no fetching the link.
+- **A cancelled download blocks the retry.** On a patchy connection MO2 can stall a download.
+  When the user cancelled one and Claude clicked Slow download again, the retry wrote into the
+  same `.unfinished` file. MO2 hung as it finished (2026-12-13), and after the restart it said
+  "Already Started", and **Resume** did nothing. The file was complete: `7z t` passed.
+  Fix: copy `<file>.unfinished` and its `.meta` to a scratch folder under the real name and
+  `install <full path>`. To avoid it, have the user remove a cancelled entry from MO2's
+  Downloads tab before downloading the file again.
 - **Read the FOMOD before the user clicks through.** Pull `fomod/ModuleConfig.xml` out of the
   archive with 7-Zip into its own scratch folder, then summarise the steps and options with a
   script run under `python -I`, kept outside that folder. That way the user gets a

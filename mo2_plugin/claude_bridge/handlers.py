@@ -627,6 +627,14 @@ class Bridge:
         return {"id": dl_id}
 
     def on_download_event(self, dl_id: int, status: str) -> None:
+        """MO2 calls this from its download manager: never let an exception
+        escape back into MO2."""
+        try:
+            self._on_download_event(dl_id, status)
+        except Exception:
+            pass
+
+    def _on_download_event(self, dl_id: int, status: str) -> None:
         path = _safe(lambda: self.org.downloadManager().downloadPath(dl_id), "") or ""
         self._event_seq += 1
         event: dict[str, Any] = {"seq": self._event_seq, "id": dl_id, "status": status, "time": time.time()}
