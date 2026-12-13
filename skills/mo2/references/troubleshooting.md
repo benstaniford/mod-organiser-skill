@@ -8,6 +8,7 @@
 | `install` times out | The user hasn't finished the installer dialog. Ask, then retry with a longer `--timeout`. |
 | "busy (installing ...)" | Another install is still open in MO2. Wait for it. |
 | `install`: "cancelled or failed" | The user cancelled a dialog. Usually it's MO2's "No category found" prompt: run the install again and have the user answer **Yes**. |
+| `mods list` looks scrambled after a removal (Overwrite listed as a mod, priority gaps), or MO2's log says "invalid mod index" | Bridge bug fixed in `mods.remove`, which used to refresh with saving. Change nothing. Snapshot the profile folder, compare `modlist.txt` with `mods list`, and have the user restart MO2: modlist.txt on disk has been correct each time. |
 | "lost the connection to MO2" | MO2 closed, crashed or hung mid-request. Ask the user whether MO2 is responding. For Skyrim VR hangs, see the SteamVR note in skyrim-vr.md. |
 | Plugin states revert after a refresh | Fixed in the bridge: `plugins enable/disable` now writes `plugins.txt`. If `saved` is `false`, the profile has no `plugins.txt`; ask the user to tick the plugin in MO2. |
 | `downloads wait` times out | The user didn't click, the nxm link went to another program (Vortex), or the download failed. Ask what happened; `downloads list` shows what's on disk. |

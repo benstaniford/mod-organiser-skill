@@ -330,7 +330,8 @@ def c_mods_rename(ctx: Ctx) -> Any:
 def c_mods_remove(ctx: Ctx) -> Any:
     if not ctx.args.yes:
         raise UsageError("removing a mod deletes its folder; re-run with --yes to confirm")
-    return ctx.call("mods.remove", {"name": ctx.args.name})
+    # MO2 deletes the folder on its GUI thread; a large mod takes minutes.
+    return ctx.call("mods.remove", {"name": ctx.args.name}, timeout=900)
 
 
 def c_mods_separator(ctx: Ctx) -> Any:

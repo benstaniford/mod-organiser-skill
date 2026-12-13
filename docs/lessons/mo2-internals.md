@@ -51,6 +51,14 @@ came from reading MO2's source, the function is named.
 
 ## Object lifetimes and Qt
 
+- **`IModList.removeMod` leaves the profile's index table stale.** It deletes the folder
+  (synchronously, on MO2's GUI thread: about a minute per GB), then erases the mod from
+  `ModInfo`'s collection. MO2's own Remove button also disables the mod, cancels the pending
+  mod-list write and rebuilds the profile's status. The API does none of that. Calling
+  `refresh(True)` next saved the mod list through the stale indices: the log showed "failed to
+  write mod list: invalid mod index: 70", `mods list` came back scrambled (Overwrite listed
+  as a mod, priorities missing), and MO2 crashed on the fourth removal (2026-12-13). Disable
+  the mod first, then `refresh(False)`. modlist.txt on disk stayed correct throughout.
 - **A refresh frees `IModInterface` objects.** Read `mod.name()` before
   `org.refresh(True)`; using the object afterwards crashed MO2 (the `mods rename` bug).
 - **An exception escaping a PyQt slot aborts MO2.** Every slot goes through `_guard` in

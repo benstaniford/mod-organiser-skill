@@ -388,9 +388,16 @@ class Bridge:
     def mods_remove(self, p: dict[str, Any]) -> dict[str, Any]:
         name = self._resolve_mod(p.get("name", ""))
         ml = self.org.modList()
+        # IModList.removeMod shrinks MO2's mod collection but leaves the profile's
+        # per-index status stale (MO2's own Remove button rebuilds it at once). A
+        # refresh(True) would first save the mod list through those stale indices:
+        # "invalid mod index", a scrambled list, then a crash. So disable the mod
+        # first, as the GUI does, and refresh without saving: the profile is
+        # rebuilt from modlist.txt, which MO2 rewrites without the removed mod.
+        ml.setActive(name, False)
         if not ml.removeMod(ml.getMod(name)):
             raise BridgeError(f"MO2 could not remove '{name}'")
-        self.org.refresh(True)
+        self.org.refresh(False)
         return {"removed": name}
 
     def mods_create_separator(self, p: dict[str, Any]) -> dict[str, Any]:

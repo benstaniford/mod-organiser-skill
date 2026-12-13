@@ -247,6 +247,7 @@ class FakeOrganizer:
         self.vfs: dict[str, list[str]] = {}  # rel path (lower) -> origins
         self.install_result: str | None = None  # mod name installMod creates
         self.refreshed = 0
+        self.refresh_saves: list[bool] = []
         for d in ("mods", "downloads", "overwrite"):
             os.makedirs(os.path.join(root, d), exist_ok=True)
 
@@ -315,6 +316,7 @@ class FakeOrganizer:
         if getattr(self, "_in_refresh_callbacks", False):
             return  # like MO2: a refresh requested from a refresh callback is dropped
         self.refreshed += 1
+        self.refresh_saves.append(save_changes)
         pl = self._plugin_list
         for name in self._mod_list.order:
             if name not in self._mod_list.active:

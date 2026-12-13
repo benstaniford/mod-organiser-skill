@@ -65,6 +65,20 @@ def test_priority_rename_remove(bridge, org):
     assert org.modList().order == ["C", "Alpha"]
 
 
+def test_remove_disables_first_and_refreshes_without_saving(bridge, org):
+    for n in ("A", "B"):
+        org.add_mod(n)
+    ml = org.modList()
+    ml.setActive("B", True)
+    seen = []
+    real_remove = ml.removeMod
+    ml.removeMod = lambda mod: (seen.append("B" in ml.active), real_remove(mod))[1]
+    bridge.dispatch("mods.remove", {"name": "B"})
+    assert seen == [False]  # disabled before MO2 removes it, like the GUI
+    assert org.refresh_saves[-1] is False  # saving would use MO2's stale indices
+    assert ml.order == ["A"]
+
+
 def test_create_separator(bridge, org):
     org.add_mod("A")
     d = bridge.dispatch("mods.create_separator", {"name": "Graphics", "priority": 0})

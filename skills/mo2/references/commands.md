@@ -32,7 +32,7 @@ Exit codes:
 | `mods priority NAME N` | Higher priority overwrites lower in file conflicts. |
 | `mods rename NAME NEW` | |
 | `mods separator LABEL [--priority N]` | Creates `LABEL_separator`. |
-| `mods remove NAME --yes` | **Deletes the mod folder.** Needs the user's consent. |
+| `mods remove NAME --yes` | **Deletes the mod folder.** Needs the user's consent. One mod per call. MO2 is blocked while it deletes (about a minute per GB); the CLI waits up to 15 minutes. |
 
 ## Plugins (right pane)
 
