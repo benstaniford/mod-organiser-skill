@@ -95,6 +95,12 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   installing. The fix was PapyrusUtil VR 3.6b, a MISCELLANEOUS file on the PapyrusUtil SE page
   (`nexus files 13048 --all`), installed as its own mod above Campfire so that its DLL and
   scripts win.
+- **DLL-only VR ports go above their SE originals.** Combat Pathing Revolution VR (87895) is a
+  bare DLL. It needs the original CPR (86950) for its BDI JSON and ini, plus Behavior Data
+  Injector (78146) overridden by BDI Universal Support (78159), which has the VR DLL. Install
+  the four as separate mods in that order, then check with `vfs origin` that both
+  `SKSE\Plugins\*.dll` come from the VR mods. No Nemesis or Pandora run is needed: BDI injects
+  at runtime.
 - **Check what a face mod already covers before adding eye mods.** Nordic Faces ships
   1024px eye textures for 70 vanilla eyes, including Argonian eyes. The Eyes of Beauty SSE only
   adds new chargen eyes (283 new HDPT records, no vanilla textures), so NPCs never use it.
