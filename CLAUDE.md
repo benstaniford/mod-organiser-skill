@@ -16,6 +16,14 @@ MO2 bridge: a Python plugin for Mod Organizer 2 (`mo2_plugin/claude_bridge`), a 
   with a human renderer. `--json` prints the raw result.
 - `cli/mo2cli/nexus.py`: Nexus v2 GraphQL. No API key is needed.
 
+- `docs/lessons/`: lessons from real use, in four categories:
+  - MO2 internals (read these before changing `handlers.py`);
+  - Skyrim VR modding;
+  - agent workflow;
+  - Windows PowerShell pitfalls.
+
+  Add new lessons there, and mirror any that change the skill's rules in `skills/mo2/`.
+
 ## Conventions
 - Adding a bridge method:
   1. Add a method to `Bridge` and register it in `self.methods`.

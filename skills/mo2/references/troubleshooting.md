@@ -13,3 +13,4 @@
 | `downloads wait` times out | The user didn't click, the nxm link went to another program (Vortex), or the download failed. Ask what happened; `downloads list` shows what's on disk. |
 | "Nexus API HTTP 429" | Rate limited. Wait a minute, or set `NEXUS_API_KEY`. |
 | Several MO2 instances running | Pass `--instance "<name>"` (shown in the warning). |
+| A loop over filtered `--json` output acts on every plugin or mod | Windows PowerShell 5.1 trap: `ConvertFrom-Json` passes a JSON array down the pipeline as **one** object, so `cmd --json \| ConvertFrom-Json \| Where-Object {...}` lets the whole list through. Wrap it in parentheses: `((cmd --json \| ConvertFrom-Json) \| Where-Object {...})`. Before any loop that moves, enables or renames, print how many items it will touch. Once, this moved every plugin to one slot and reversed most of the load order. |

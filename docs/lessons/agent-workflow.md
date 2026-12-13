@@ -1,0 +1,42 @@
+# Working with the user through the skill
+
+These are lessons on running a long modding session with a person in the loop.
+
+## Downloads and installs
+
+- **One install at a time.** Opening several Nexus pages at once is fine: the user clicks each
+  **Slow download**, and the `downloads wait` calls can queue up in a background job.
+- **Read the FOMOD before the user clicks through.** Pull `fomod/ModuleConfig.xml` out of the
+  archive with 7-Zip into its own scratch folder, then summarise the steps and options with a
+  script run under `python -I`, kept outside that folder. That way the user gets a
+  step-by-step list of what to pick before the dialog opens.
+- **Match a patch hub's conditions against `plugins list`** before the install, to say which
+  patches it will tick by itself.
+- **After every install, check the result and the full order.** The checks:
+  - `plugins_enabled` and `plugins_not_found` in the install result;
+  - `plugins missing-masters` must return `[]`;
+  - the tail of `plugins list`.
+
+  New plugins land after `DynDOLOD.esp`; move them above it.
+- **Check archives before installing.** List them with 7-Zip: a plugin-only "update" and a
+  `Data\` root folder both change how to install.
+
+## Reordering safely
+
+- Moving one plugin at a time with `plugins move <file> <n>` from top to bottom gives an exact
+  order. Write the target list to a file, apply it, then compare the saved `plugins.txt`
+  against it.
+- Before any loop that changes state, print how many items it will touch (see
+  [windows-shell.md](windows-shell.md)).
+- **Back up before a repair:** copy `plugins.txt` and `loadorder.txt` next to themselves with
+  a dated suffix.
+
+## Talking to the user
+
+- Give installer picks as a short list per page. Explain only the choices that matter (VR,
+  ENB, parallax, the mods they already have).
+- When the user asks about a mod they already have (SMIM), say so and show its state.
+- When a mod they ask about conflicts with the setup (ELFX against Lux Orbis), explain why and
+  offer the alternative that fits.
+- When something breaks, say so plainly, repair it, verify it, then find the cause and report
+  it honestly, even when it was the agent's own mistake.
