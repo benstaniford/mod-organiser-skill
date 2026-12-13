@@ -51,6 +51,10 @@ class BridgeError(Exception):
     """An error reported back to the CLI as {"ok": false, "error": ...}."""
 
 
+# MO2 writes modlist.txt ~200 ms after a change; let that land before removing a mod.
+REMOVE_SETTLE_MS = 1500
+
+
 class Deferred:
     """A result that arrives later. The server waits on it before replying."""
 
@@ -385,20 +389,34 @@ class Bridge:
         self.org.refresh(True)
         return {"old_name": name, "name": renamed_name}
 
-    def mods_remove(self, p: dict[str, Any]) -> dict[str, Any]:
+    def mods_remove(self, p: dict[str, Any]) -> Deferred:
         name = self._resolve_mod(p.get("name", ""))
         ml = self.org.modList()
         # IModList.removeMod shrinks MO2's mod collection but leaves the profile's
-        # per-index status stale (MO2's own Remove button rebuilds it at once). A
-        # refresh(True) would first save the mod list through those stale indices:
-        # "invalid mod index", a scrambled list, then a crash. So disable the mod
-        # first, as the GUI does, and refresh without saving: the profile is
-        # rebuilt from modlist.txt, which MO2 rewrites without the removed mod.
+        # per-index state stale until a refresh rebuilds it. Any mod-list save in that
+        # window fails ("invalid mod index") or, via refresh(True), scrambles the list
+        # and crashed MO2. MO2 saves the mod list ~200 ms after each change, so disable
+        # the mod (as MO2's Remove button does), wait for that save and any pending one
+        # to land, then remove and refresh without saving.
         ml.setActive(name, False)
-        if not ml.removeMod(ml.getMod(name)):
-            raise BridgeError(f"MO2 could not remove '{name}'")
-        self.org.refresh(False)
-        return {"removed": name}
+        d = Deferred()
+
+        def remove() -> None:
+            try:
+                mod = ml.getMod(name)
+                if mod is None:
+                    d.reject(f"mod '{name}' disappeared before it could be removed")
+                    return
+                if not ml.removeMod(mod):
+                    d.reject(f"MO2 could not remove '{name}'")
+                    return
+                self.org.refresh(False)
+                d.resolve({"removed": name})
+            except Exception as exc:  # runs from a Qt timer: never let it escape
+                d.reject(f"removing '{name}' failed: {exc}")
+
+        self.call_later(REMOVE_SETTLE_MS, remove)
+        return d
 
     def mods_create_separator(self, p: dict[str, Any]) -> dict[str, Any]:
         label = (p.get("name") or "").strip()

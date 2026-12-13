@@ -65,7 +65,8 @@ class Sched:
         self.soon: list[Any] = []
 
     def __call__(self, ms: int, fn: Any) -> None:
-        if ms == 0:
+        # Run short settle delays (e.g. REMOVE_SETTLE_MS) at once; drop long timeouts.
+        if ms <= 5000:
             self.soon.append(fn)
 
 

@@ -53,7 +53,7 @@ def test_mods_info_lists_plugins(bridge, org):
     assert info["nexus_id"] == 99
 
 
-def test_priority_rename_remove(bridge, org):
+def test_priority_rename_remove(bridge, org, sched):
     for n in ("A", "B", "C"):
         org.add_mod(n)
     assert bridge.dispatch("mods.set_priority", {"name": "C", "priority": 0})["priority"] == 0
@@ -61,22 +61,31 @@ def test_priority_rename_remove(bridge, org):
     with pytest.raises(BridgeError):
         bridge.dispatch("mods.set_priority", {"name": "C", "priority": 99})
     assert bridge.dispatch("mods.rename", {"name": "A", "new_name": "Alpha"})["name"] == "Alpha"
-    bridge.dispatch("mods.remove", {"name": "B"})
+    d = bridge.dispatch("mods.remove", {"name": "B"})
+    sched.fire_timeouts()
+    assert d.ok and d.value == {"removed": "B"}
     assert org.modList().order == ["C", "Alpha"]
 
 
-def test_remove_disables_first_and_refreshes_without_saving(bridge, org):
+def test_remove_disables_waits_then_refreshes_without_saving(bridge, org, sched):
     for n in ("A", "B"):
         org.add_mod(n)
     ml = org.modList()
     ml.setActive("B", True)
-    seen = []
-    real_remove = ml.removeMod
-    ml.removeMod = lambda mod: (seen.append("B" in ml.active), real_remove(mod))[1]
-    bridge.dispatch("mods.remove", {"name": "B"})
-    assert seen == [False]  # disabled before MO2 removes it, like the GUI
+    d = bridge.dispatch("mods.remove", {"name": "B"})
+    # disabled at once, removed only after MO2's delayed mod-list save has had time
+    assert "B" not in ml.active and ml.order == ["A", "B"] and not d.done
+    sched.fire_timeouts()
+    assert d.ok and ml.order == ["A"]
     assert org.refresh_saves[-1] is False  # saving would use MO2's stale indices
-    assert ml.order == ["A"]
+
+
+def test_remove_failure_rejects(bridge, org, sched):
+    org.add_mod("A")
+    org.modList().removeMod = lambda mod: False
+    d = bridge.dispatch("mods.remove", {"name": "A"})
+    sched.fire_timeouts()
+    assert d.ok is False and "could not remove" in d.value
 
 
 def test_create_separator(bridge, org):

@@ -57,8 +57,11 @@ came from reading MO2's source, the function is named.
   mod-list write and rebuilds the profile's status. The API does none of that. Calling
   `refresh(True)` next saved the mod list through the stale indices: the log showed "failed to
   write mod list: invalid mod index: 70", `mods list` came back scrambled (Overwrite listed
-  as a mod, priorities missing), and MO2 crashed on the fourth removal (2026-12-13). Disable
-  the mod first, then `refresh(False)`. modlist.txt on disk stayed correct throughout.
+  as a mod, priorities missing), and MO2 crashed on the fourth removal (2026-12-13). MO2 also
+  saves the mod list ~200 ms after any change (enable, move), and a save that lands while the
+  indices are stale fails the same way: live tests showed it when removing a mod that had just
+  been active. So `mods.remove` disables the mod, waits 1.5 s for pending saves, then removes
+  and calls `refresh(False)`. modlist.txt on disk stayed correct throughout.
 - **A refresh frees `IModInterface` objects.** Read `mod.name()` before
   `org.refresh(True)`; using the object afterwards crashed MO2 (the `mods rename` bug).
 - **An exception escaping a PyQt slot aborts MO2.** Every slot goes through `_guard` in
