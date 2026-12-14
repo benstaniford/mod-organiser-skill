@@ -75,6 +75,9 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   objects):
   1. Make a save inside a building.
   2. Disable the old outputs, renamed "... (old)". Keep them until the new ones are confirmed.
+     The agent does this before handing the rerun to the user. With `IgnoreLargeReferences=1`
+     no DynDOLOD.esm is made, so a still-active old DynDOLOD.esp stops DynDOLOD with "Found
+     DynDOLOD.esp without DynDOLOD.esm. Activate or remove both." (2026-12-14).
   3. Run TexGen, install its output, then run DynDOLOD.
 
   Interior-only mods (lighting, inns), followers and NPC mods don't need a rerun.
