@@ -70,6 +70,9 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
 - **Output:**
   - Install TexGen's output and then DynDOLOD's output as top-priority mods.
   - `DynDOLOD.esp` and `Occlusion.esp` load last; keep new plugins above them.
+  - Enabling a mod appends its plugin at the very bottom, below them. For a patch the user
+    will switch on and off, place the plugin once, then toggle the plugin's tick box, not the
+    mod: an unticked plugin keeps its place (2026-12-14, JK's Statics to Items).
   - DynDOLOD writes its log to `C:\Modding\DynDOLOD\Logs`, not always to the output folder.
 - **Regenerate after adding mods that change the world** (trees, LOD, new exterior
   objects):
