@@ -133,6 +133,16 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   installing. The fix was PapyrusUtil VR 3.6b, a MISCELLANEOUS file on the PapyrusUtil SE page
   (`nexus files 13048 --all`), installed as its own mod above Campfire so that its DLL and
   scripts win.
+- **Pandora 5 doesn't know Skyrim VR or see MO2 when started by `mo2 run`.** It logs "Not
+  launched from a known Mod Manager" (its parent-process check fails), defaults to the
+  Skyrim SE install if one exists, and writes its output straight into SE's real Data folder
+  with no mods ticked. `--tesv:`/`--output:` arguments were ignored. What works: its
+  `Settings.json` (which MO2 redirects to Overwrite) under `games.SkyrimSE`, set
+  `gameDataPath` to the VR Data folder (the VFS then shows mods' `Nemesis_Engine` folders) and
+  `outputPath` to an empty "Pandora Output" mod at top priority. After a run, check
+  `Pandora_Engine\ActiveMods.json` and `Engine.log` in the output for the expected mods and
+  FAILED patch lines. If it already ran against SE, everything it wrote there is newly created
+  (check CreationTime) and can be moved out.
 - **DLL-only VR ports go above their SE originals.** Combat Pathing Revolution VR (87895) is a
   bare DLL. It needs the original CPR (86950) for its BDI JSON and ini, plus Behavior Data
   Injector (78146) overridden by BDI Universal Support (78159), which has the VR DLL. Install
