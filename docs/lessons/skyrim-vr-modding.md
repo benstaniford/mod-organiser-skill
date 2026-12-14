@@ -90,6 +90,17 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
 - **Patch hubs whose FOMOD checks which plugins exist** (the Lux Patch Hub) pick the right
   patches by themselves. Check beforehand what they will tick, and leave the "non automated"
   pages empty.
+- **Adding patches to an existing hub mod without rerunning it:** extract
+  `fomod/ModuleConfig.xml` and read each `<plugin>`'s `fileDependency` conditions against
+  `plugins list`. If the matching entries are plugin-only (as all the JK entries in the Lux
+  and Lux Orbis hubs are), extract those ESPs into the hub's mod with 7-Zip. This avoids MO2's
+  merge/replace prompt. It also showed that a patch was missing: Lux Orbis's CC Fish patch.
+- **JK's Skyrim needs its patches hand-picked.** The all-in-one archive (6289) is a plain
+  ESP + 2 BSAs. JK's Skyrim Patch Collection (154077) is flat ESPs behind a FOMOD. For this
+  list the matching ones were USSEP, CC Fishing, RWT and Immersive Citizens. JK's interiors
+  have Immersive Citizens/USSEP patches in JK's Interiors Patch Collection, and Lux and Lux
+  Orbis patches in their hubs. Load order: mains, then JK patches, then Lux Orbis patches,
+  then Lux patches, then DynDOLOD.esp.
 - **"Supports VR" mods can still bundle SE DLLs.** Campfire 1.12.1SEVR ships the 2018 SE
   `PapyrusUtil.dll`, which refuses the VR runtime. List every archive's `SKSE\Plugins` before
   installing. The fix was PapyrusUtil VR 3.6b, a MISCELLANEOUS file on the PapyrusUtil SE page
