@@ -104,6 +104,27 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   have Immersive Citizens/USSEP patches in JK's Interiors Patch Collection, and Lux and Lux
   Orbis patches in their hubs. Load order: mains, then JK patches, then Lux Orbis patches,
   then Lux patches, then DynDOLOD.esp.
+- **Picking patches from big JK collections (2026-12-14, 43 JK mods + 6 collections):**
+  - The Lux and Lux Orbis hubs select by `fileDependency` patterns. Evaluate those against
+    the load order, and treat flag conditions as unmet.
+  - JK's own collections (Interiors, Guild HQ, Player Homes, Outskirts) hide their patch
+    pages behind flags set on earlier pages, so their FOMODs can't be read like that. Read
+    each patch's MAST list instead: keep patches whose masters are all active and include a
+    JK plugin. Then drop the single-master patches for mods that aren't installed (SPO,
+    Rugnarok, Ulvenwald, Thrones, LAWF and the like).
+  - Run a second pass after enabling, for consistency patches that depend on other patches.
+  - The hubs also hold orphan files that their FOMOD never offers (Lux Orbis - JK's Pawned
+    Prawn.esp). Skip those.
+- **Many plugins above DynDOLOD in one go:** read DynDOLOD.esp's slot once, then move each
+  plugin to `slot + i` in the intended order. Each move pushes DynDOLOD down one place.
+  Masters must come first in the list. 176 moves took a few minutes; verify afterwards.
+- **Nexus's Slow download button is inside shadow DOM.** `querySelectorAll` from the
+  document doesn't find it: walk the `shadowRoot`s for a BUTTON whose text is exactly "Slow
+  download". In `browser_batch` (navigate, wait 3, click, wait 8), 43 files downloaded with
+  no misses.
+- **Windows Python writes CRLF.** File lists written by Python and read in Git Bash
+  `while read` loops need `tr -d '\r'`. `python -I` ignores PYTHONIOENCODING, so call
+  `sys.stdout.reconfigure(encoding='utf-8')` when printing FOMOD text (it contains emoji).
 - **"Supports VR" mods can still bundle SE DLLs.** Campfire 1.12.1SEVR ships the 2018 SE
   `PapyrusUtil.dll`, which refuses the VR runtime. List every archive's `SKSE\Plugins` before
   installing. The fix was PapyrusUtil VR 3.6b, a MISCELLANEOUS file on the PapyrusUtil SE page
