@@ -23,10 +23,12 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
 
 ## Graphics
 
-- **No post-processing frameworks:** ENB doesn't work in VR, and Community Shaders dropped VR
-  in 2.x. That means:
-  - **Never pick "(parallax)" options in installers.** Parallax needs ENB or Community
-    Shaders.
+- **Post-processing:** ENB doesn't work in VR, and official Community Shaders dropped VR in
+  2.x. The VR fork CSX (see below) is installed, so:
+  - **Pick "(parallax)" options in installers.** CSX's Extended Materials renders parallax,
+    and `Extended Materials.EnableParallax` is 1 in the CSX Balanced preset. Before CSX, the
+    rule was never to pick parallax; mods installed then use their no-parallax files, and
+    mixing the two is harmless. If CSX is ever removed, go back to no-parallax.
   - **Prefer ENB-free options.** Lux, Lux Orbis and Lux Resources are tuned for ENB, so use
     their non-ENB / "brighter templates" options; in VR, dark interiors look murky rather than
     moody.
