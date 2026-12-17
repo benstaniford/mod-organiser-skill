@@ -181,3 +181,13 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   SE, Xtudo Update 7, Markarth Fixed AF (MM parallax), Stony AF 2K, Stony AF ADM recolor, then
   Lux. Stony AF sits above Markarth Fixed AF because MFAF bundles stock SMIM metal and `_m`
   masks that Stony retextures; MFAF's meshes are unaffected. Lux keeps its lighting meshes.
+- **Lux's "Lux optimized meshes: Parallax" preselects parallax for every area** on the
+  vanilla, SMIM and CC mesh pages, and the rerun also ticked the Beams and Mists PARTICLE
+  effects. Tell the user exactly which areas to set back to plain (those with no `_p.dds` in
+  the VFS), and verify by CRC afterwards. As of 2026-12-17 Lux is all-parallax plus those two
+  effects, left that way on purpose to see how it looks in game. Lux Orbis: parallax meshes,
+  everything else unchanged.
+- **Before switching to parallax, count `_p.dds` per texture area** with `vfs ls`. A
+  parallax mesh only pays off where some mod supplies parallax maps (here 202X for cities,
+  caves, mines, forts and the Ratway; Stony AF for Markarth and Dwemer ruins; Rudy's Nordic
+  ruins have none).
