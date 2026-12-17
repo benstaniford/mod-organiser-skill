@@ -171,3 +171,13 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   aren't lit twice.
 - **MO2 won't move a plugin above its master.** When reordering a block, move the masters
   first, then their patches.
+- **LE-only mods (the `skyrim` Nexus domain) download fine into the VR instance:** use
+  `nexus mod|files|open --game skyrim`; MO2 accepts the nxm link. Texture-only LE mods work
+  as-is, but LE meshes must be replaced by SE conversions. Ancient Dwemer Metal (LE 75610)
+  needs Xtudo's "Converted meshes to SE and AE" (SE 38845) above it. Check that every LE
+  `.nif` has a converted twin (`comm -23` of the two sorted mesh lists) before calling it done.
+- **Dungeon/city texture stack (2026-12-17), low to high:** 202X Downscale, Rudy HQ Nordic
+  Ruins, Majestic Mountains, ADM 2K, Ancient Automatons 2K, ADM converted meshes, Xtudo FINAL
+  SE, Xtudo Update 7, Markarth Fixed AF (MM parallax), Stony AF 2K, Stony AF ADM recolor, then
+  Lux. Stony AF sits above Markarth Fixed AF because MFAF bundles stock SMIM metal and `_m`
+  masks that Stony retextures; MFAF's meshes are unaffected. Lux keeps its lighting meshes.
