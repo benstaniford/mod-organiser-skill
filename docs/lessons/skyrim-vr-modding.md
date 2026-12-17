@@ -191,3 +191,9 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
   parallax mesh only pays off where some mod supplies parallax maps (here 202X for cities,
   caves, mines, forts and the Ratway; Stony AF for Markarth and Dwemer ruins; Rudy's Nordic
   ruins have none).
+- **Generated plugins must use a 1.71 header when a light master does** (2026-12-17). TexGen
+  stopped on `JK's Statics to Items.esp` ("REFR overrides Skyrim.esm MGEF", "Duplicate
+  FormID"). JK's Nightingale Hall is a 1.71 ESL whose references have object ids below 0x800;
+  a 1.70 patch overriding them gets those ids read as Skyrim.esm's hardcoded forms. The
+  generator (`~/Code/jk-de-static`) also wrote a cell once per source plugin. Both fixed, and
+  `verify` now checks for them. xEdit-based tools (TexGen, DynDOLOD) are the first to notice.
