@@ -83,6 +83,10 @@ a Quest 2 over Virtual Desktop and an RTX 5060 Ti. The skill's own rules are in
      The agent does this before handing the rerun to the user. With `IgnoreLargeReferences=1`
      no DynDOLOD.esm is made, so a still-active old DynDOLOD.esp stops DynDOLOD with "Found
      DynDOLOD.esp without DynDOLOD.esm. Activate or remove both." (2026-12-14).
+     Do it **before TexGen** too: TexGen warns when earlier stitched LOD textures are still
+     installed. Never rename or disable mods while TexGen or DynDOLOD is running through MO2:
+     renaming DynDOLOD Output under a running DynDOLOD closed MO2 (2026-12-17). Ask the user
+     to exit the tool first.
   3. Run TexGen, install its output, then run DynDOLOD.
 
   Interior-only mods (lighting, inns), followers and NPC mods don't need a rerun.
